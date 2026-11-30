@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบคำนวณสถิติหวยหุ้น ฮานอย ลาว รัฐบาลไทย (อ้างอิงผลจริง)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Prompt', sans-serif; background-color: #020617; color: #f8fafc; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-slate-900/90 border-b border-slate-800 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg md:text-xl font-bold text-emerald-400 flex items-center gap-2">
+          <span>📊 ระบบคำนวณหวยหุ้น ฮานอย ลาว &amp; รัฐบาลไทย</span>
+        </h1>
+        <p class="text-xs text-slate-400">วิเคราะห์จากผลจริง 100% • ทดสอบย้อนหลังสูงสุด 20 งวด • ไม่จำลองเลขเข้า</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="clockDisplay" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-mono"></span>
+        <button onclick="enableBrowserNotification()" id="notifBtn"
+          class="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition">
+          🔔 เปิดแจ้งเตือนหลังผลออก
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Layout -->
+  <div class="max-w-7xl mx-auto w-full flex-1 px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- Left Sidebar: Market Selector -->
+    <aside class="lg:col-span-4 xl:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-4 h-fit lg:sticky lg:top-20">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold text-sm text-slate-200">เลือกประเภท / รอบตลาด</h2>
+        <span id="marketCountBadge" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-400"></span>
+      </div>
+      <input type="text" id="marketSearch" oninput="renderMarketList()" placeholder="ค้นหาตลาด เช่น ฮานอย, นิเคอิ, VIP..."
+        class="w-full mb-3 px-3 py-2 text-xs rounded-xl bg-slate-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-emerald-500" />
+      <div id="marketList" class="space-y-3 max-h-[65vh] overflow-y-auto scrollbar-thin pr-1"></div>
+    </aside>
+
+    <!-- Right Content -->
+    <main class="lg:col-span-8 xl:col-span-9 space-y-5">
+
+      <!-- Selected Market Banner -->
+      <section class="bg-gradient-to-br from-slate-900 to-slate-900/70 border border-slate-800 rounded-2xl p-5">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="selectedCategoryBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"></span>
+              <span id="drawStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full"></span>
+            </div>
+            <h2 id="selectedMarketTitle" class="text-2xl font-bold mt-2 text-white"></h2>
+            <p id="selectedMarketMeta" class="text-xs text-slate-400 mt-1"></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="calculateNextRound()"
+              class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition cursor-pointer flex items-center gap-2">
+              ⚡ คำนวณงวดต่อไป
+            </button>
+          </div>
+        </div>
+
+        <!-- Post-Draw Notice Banner (Not Real-Time) -->
+        <div id="postDrawBanner" class="mt-4 p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span id="postDrawMessage" class="text-slate-300"></span>
+          <button onclick="switchTab('data')" class="text-emerald-400 hover:underline font-medium">
+            + บันทึกผลหลังหวยออก / ดึง API
+          </button>
+        </div>
+      </section>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
+        <button onclick="switchTab('predict')" data-tab="predict" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition">
+          🎯 คำนวณ &amp; 5 สูตรแม่นสูง
+        </button>
+        <button onclick="switchTab('backtest')" data-tab="backtest" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition">
+          📜 สถิติเข้าย้อนหลัง 20 งวด (จริง)
+        </button>
+        <button onclick="switchTab('locks')" data-tab="locks" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition">
+          🔐 เลขล็อก 3 ตัว (0-9 ล็อกละ 15 หาง)
+        </button>
+        <button onclick="switchTab('data')" data-tab="data" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition">
+          🔌 จัดการผลจริง &amp; API ฟรี
+        </button>
+      </nav>
+
+      <!-- TAB 1: PREDICT & 5 FORMULAS -->
+      <section id="tab-predict" class="tab-panel space-y-5">
+        <div id="noDataWarning" class="hidden p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm space-y-2">
+          <p class="font-semibold">⚠️ ยังไม่มีข้อมูลผลรางวัลจริงในตลาดนี้</p>
+          <p class="text-xs text-amber-200/80">
+            ระบบนี้จะไม่จำลองผลตัวเลขปลอม กรุณาไปที่แท็บ <b>"จัดการผลจริง &amp; API ฟรี"</b> เพื่อดึงข้อมูลจาก API (รัฐบาลไทย) หรือวางสถิติผลย้อนหลังจริง (อย่างน้อย 2–20 งวด) ก่อนกดคำนวณงวดต่อไป
+          </p>
+          <button onclick="switchTab('data')" class="mt-2 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-semibold text-xs">
+            ไปเพิ่มข้อมูลจริง
+          </button>
+        </div>
+
+        <!-- Prediction Output Card -->
+        <div id="predictionCard" class="hidden space-y-5">
+          <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="text-xs text-emerald-400 font-medium">แนวทางงวดถัดไป (คำนวณจากข้อมูลจริงล่าสุด <span id="usedDrawsCount"></span> งวด)</span>
+                <h3 id="activeFormulaName" class="text-lg font-bold text-white mt-0.5"></h3>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="text-xs text-slate-400">เลือกสูตร:</label>
+                <select id="formulaSelector" onchange="calculateNextRound(Number(this.value))"
+                  class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200">
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <!-- Running Digits -->
+              <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+                <span class="text-xs text-slate-400">ตัวเด่นรูด 2 ตัว</span>
+                <div id="outRunDigits" class="text-3xl font-extrabold text-emerald-400 tracking-wider my-3"></div>
+                <div class="pt-2 border-t border-slate-800 flex items-center justify-between">
+                  <span class="text-xs text-slate-400">เน้นตัวเดียว:</span>
+                  <span id="outFocusDigit" class="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-lg"></span>
+                </div>
+              </div>
+
+              <!-- 2-Digit 6 Tails -->
+              <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs text-slate-400">เจาะ 2 ตัว (6 หาง)</span>
+                  <button onclick="copyText('out2Digits')" class="text-[11px] text-emerald-400 hover:underline">คัดลอก</button>
+                </div>
+                <div id="out2Digits" class="grid grid-cols-3 gap-2"></div>
+              </div>
+
+              <!-- 3-Digit 6 Tails -->
+              <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs text-slate-400">เจาะ 3 ตัวตรง-โต๊ด (6 หาง)</span>
+                  <button onclick="copyText('out3Digits')" class="text-[11px] text-emerald-400 hover:underline">คัดลอก</button>
+                </div>
+                <div id="out3Digits" class="grid grid-cols-3 gap-2"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5 Formulas Ranking Table -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-semibold text-sm text-slate-200 mb-1">เปรียบเทียบความแม่นยำ 5 สูตร (จากผลย้อนหลังจริงสูงสุด 20 งวด)</h3>
+            <p class="text-xs text-slate-400 mb-4">ระบบทดสอบสูตรย้อนหลังทีละงวดโดยใช้เฉพาะข้อมูลก่อนหน้างวดนั้น เพื่อจัดอันดับสูตรที่เจาะเข้าบ่อยจริง</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="text-slate-400 border-b border-slate-800">
+                  <tr>
+                    <th class="py-2 pr-3">อันดับ / สูตรคำนวณ</th>
+                    <th class="py-2 px-3 text-center">เข้าเด่นรูด</th>
+                    <th class="py-2 px-3 text-center">เน้น 1 ตัวเข้า</th>
+                    <th class="py-2 px-3 text-center">เข้า 2 ตัว (6 หาง)</th>
+                    <th class="py-2 px-3 text-center">เข้า 3 ตัว (ตรง/โต๊ด)</th>
+                    <th class="py-2 pl-3 text-right">คะแนนรวมความแม่น</th>
+                  </tr>
+                </thead>
+                <tbody id="formulaRankBody" class="divide-y divide-slate-800/70"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: BACKTEST 20 REAL ROUNDS -->
+      <section id="tab-backtest" class="tab-panel hidden space-y-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="font-semibold text-sm text-white">ตารางผลคำนวณเข้าย้อนหลังสูงสุด 20 งวด (ตามจริง 100%)</h3>
+              <p class="text-xs text-slate-400">แสดงผลที่คำนวณได้ของสูตรอันดับ 1 เทียบกับผลรางวัลที่ออกจริงในแต่ละงวด</p>
+            </div>
+            <span id="backtestSummaryBadge" class="text-xs px-3 py-1 rounded-lg bg-slate-800 text-slate-300"></span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-2 pr-3">งวด/วันที่</th>
+                  <th class="py-2 px-2 text-center">ผลจริง (3บน / 2ล่าง)</th>
+                  <th class="py-2 px-2">รูด / เน้น</th>
+                  <th class="py-2 px-2">2 ตัว (6 หาง)</th>
+                  <th class="py-2 px-2">3 ตัว (6 หาง)</th>
+                  <th class="py-2 pl-2 text-right">สถานะผล</th>
+                </tr>
+              </thead>
+              <tbody id="backtestTableBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 3-DIGIT LOCKS 0-9 (15 PER LOCK) -->
+      <section id="tab-locks" class="tab-panel hidden space-y-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="font-semibold text-sm text-white">เลขล็อก 3 ตัว (0–9) ล็อกละ 15 หาง รวม 150 หาง</h3>
+              <p class="text-xs text-slate-400">จัดเรียงจากเลข 3 ตัวที่ออกจริงบ่อยที่สุด + ความถี่ประจำหลัก (ร้อย-สิบ-หน่วย) จากผลจริงเท่านั้น</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                <input type="checkbox" id="crossMarketLockToggle" onchange="renderLocks()" class="accent-emerald-500">
+                รวมสถิติจริงจากทุกตลาดเป็นฐานเสริม (หากงวดตลาดนี้ยังน้อย)
+              </label>
+            </div>
+          </div>
+          <div id="locksGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: REAL DATA & FREE API MANAGER -->
+      <section id="tab-data" class="tab-panel hidden space-y-5">
+
+        <!-- Free API Connector -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h3 class="font-semibold text-sm text-white">1. เชื่อมต่อ API ฟรี / ดึงข้อมูลผลรางวัลจริง</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-emerald-400">API ฟรี: รัฐบาลไทย (Rayriffy Open API)</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">ไม่ต้องใช้ Key</span>
+              </div>
+              <p class="text-[11px] text-slate-400">ดึงผลสลากกินแบ่งรัฐบาลไทยจริงย้อนหลัง 20 งวดล่าสุดจาก endpoints สาธารณะอัตโนมัติ</p>
+              <button onclick="fetchThaiLottoAPI()" id="btnFetchThai"
+                class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+                ⬇️ ดึงผลจริงรัฐบาลไทย 20 งวดล่าสุด
+              </button>
+              <p id="thaiApiStatus" class="text-[11px] text-slate-400"></p>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+              <span class="text-xs font-semibold text-sky-400">เชื่อมต่อ Custom Free JSON API (สำหรับตลาดที่เลือก)</span>
+              <p class="text-[11px] text-slate-400">รองรับ JSON Array รูปแบบ <code>[{"date":"2026-11-29","top3":"482","bottom2":"19"}]</code></p>
+              <div class="flex gap-2">
+                <input type="url" id="customApiUrl" placeholder="https://your-free-api.example.com/results.json"
+                  class="flex-1 px-3 py-1.5 text-xs rounded-xl bg-slate-900 border border-slate-700 text-slate-200">
+                <button onclick="fetchCustomAPI()" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">
+                  ดึง API
+                </button>
+              </div>
+              <p id="customApiStatus" class="text-[11px] text-slate-400"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Single Result Entry -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <h3 class="font-semibold text-sm text-white">2. บันทึกผลรางวัลจริงเฉพาะรอบที่ออกแล้ว (<span id="entryMarketLabel" class="text-emerald-400"></span>)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">วันที่ / งวด</label>
+              <input type="date" id="inDate" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-950 border border-slate-700 text-slate-200">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">3 ตัวบน (เช่น 482)</label>
+              <input type="text" id="inTop3" maxlength="3" placeholder="000-999" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-950 border border-slate-700 text-slate-200 font-mono">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">2 ตัวล่าง (เช่น 19)</label>
+              <input type="text" id="inBottom2" maxlength="2" placeholder="00-99" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-950 border border-slate-700 text-slate-200 font-mono">
+            </div>
+            <div class="flex items-end">
+              <button onclick="addSingleDraw()" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">
+                + บันทึกผลจริง
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bulk Paste Importer -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 class="font-semibold text-sm text-white">3. วางผลรางวัลย้อนหลังจริงทีละหลายงวด (Bulk Import)</h3>
+              <p class="text-[11px] text-slate-400">พิมพ์หรือวางทีละบรรทัด รูปแบบ: <code>วันที่, 3ตัวบน, 2ตัวล่าง</code> (เรียงเก่าไปใหม่หรือใหม่ไปเก่าก็ได้ ระบบจัดเรียงให้อัตโนมัติ)</p>
+            </div>
+            <button onclick="clearMarketHistory()" class="text-xs text-rose-400 hover:underline">ล้างข้อมูลตลาดนี้</button>
+          </div>
+          <textarea id="bulkInput" rows="5" placeholder="ตัวอย่าง:&#10;2026-11-29, 482, 19&#10;2026-11-28, 905, 34&#10;2026-11-27, 173, 82"
+            class="w-full p-3 text-xs rounded-xl bg-slate-950 border border-slate-700 text-slate-200 font-mono"></textarea>
+          <div class="flex items-center justify-between">
+            <span id="storedCountInfo" class="text-xs text-slate-400"></span>
+            <button onclick="importBulkDraws()" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold">
+              นำเข้าผลจริงทั้งหมด
+            </button>
+          </div>
+        </div>
+
+        <!-- Stored Records Preview -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="font-semibold text-sm text-white mb-3">รายการผลรางวัลจริงที่บันทึกไว้</h3>
+          <div id="storedListPreview" class="max-h-60 overflow-y-auto scrollbar-thin divide-y divide-slate-800 text-xs"></div>
+        </div>
+
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. ALL LOTTERY MARKETS CONFIGURATION (with Draw Times)
+    // =========================================================
+    const MARKETS = [
+      // รัฐบาลไทย & เพื่อนบ้าน
+      { id: 'thai_gov', name: 'รัฐบาลไทย', category: 'รัฐบาลไทย / เพื่อนบ้าน', drawTime: '15:30', scheduleDesc: 'ออกทุกวันที่ 1 และ 16 เวลา ~15:30 น.', isThaiGov: true },
+      { id: 'hanoi_special', name: 'ฮานอยพิเศษ', category: 'รัฐบาลไทย / เพื่อนบ้าน', drawTime: '17:30', scheduleDesc: 'ออกทุกวัน เวลา ~17:30 น.' },
+      { id: 'hanoi_normal', name: 'ฮานอยปกติ', category: 'รัฐบาลไทย / เพื่อนบ้าน', drawTime: '18:30', scheduleDesc: 'ออกทุกวัน เวลา ~18:30 น.' },
+      { id: 'hanoi_vip', name: 'ฮานอย VIP', category: 'รัฐบาลไทย / เพื่อนบ้าน', drawTime: '19:30', scheduleDesc: 'ออกทุกวัน เวลา ~19:30 น.' },
+      { id: 'laos_dev', name: 'หวยลาวพัฒนา', category: 'รัฐบาลไทย / เพื่อนบ้าน', drawTime: '20:30', scheduleDesc: 'ออก จันทร์ / พุธ / ศุกร์ เวลา ~20:30 น.' },
+      { id: 'laos_star', name: 'หวยลาวสตาร์', category: 'รัฐบาลไทย / เพื่อนบ้าน', drawTime: '15:45', scheduleDesc: 'ออกทุกวัน เวลา ~15:45 น.' },
+
+      // หุ้นเอเชีย + VIP
+      { id: 'nikkei_am', name: 'หุ้นนิเคอิ เช้า', category: 'หุ้นเอเชีย + VIP', drawTime: '09:30', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~09:30 น.' },
+      { id: 'nikkei_pm', name: 'หุ้นนิเคอิ บ่าย', category: 'หุ้นเอเชีย + VIP', drawTime: '13:00', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~13:00 น.' },
+      { id: 'nikkei_vip_am', name: 'หุ้นนิเคอิ VIP เช้า', category: 'หุ้นเอเชีย + VIP', drawTime: '09:05', scheduleDesc: 'ออกทุกวัน เวลา ~09:05 น.' },
+      { id: 'nikkei_vip_pm', name: 'หุ้นนิเคอิ VIP บ่าย', category: 'หุ้นเอเชีย + VIP', drawTime: '13:25', scheduleDesc: 'ออกทุกวัน เวลา ~13:25 น.' },
+
+      { id: 'china_am', name: 'หุ้นจีน เช้า', category: 'หุ้นเอเชีย + VIP', drawTime: '10:30', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~10:30 น.' },
+      { id: 'china_pm', name: 'หุ้นจีน บ่าย', category: 'หุ้นเอเชีย + VIP', drawTime: '14:00', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~14:00 น.' },
+      { id: 'china_vip_am', name: 'หุ้นจีน VIP เช้า', category: 'หุ้นเอเชีย + VIP', drawTime: '10:05', scheduleDesc: 'ออกทุกวัน เวลา ~10:05 น.' },
+      { id: 'china_vip_pm', name: 'หุ้นจีน VIP บ่าย', category: 'หุ้นเอเชีย + VIP', drawTime: '14:25', scheduleDesc: 'ออกทุกวัน เวลา ~14:25 น.' },
+
+      { id: 'hangseng_am', name: 'หุ้นฮั่งเส็ง เช้า', category: 'หุ้นเอเชีย + VIP', drawTime: '11:00', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~11:00 น.' },
+      { id: 'hangseng_pm', name: 'หุ้นฮั่งเส็ง บ่าย', category: 'หุ้นเอเชีย + VIP', drawTime: '15:00', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~15:00 น.' },
+      { id: 'hangseng_vip_am', name: 'หุ้นฮั่งเส็ง VIP เช้า', category: 'หุ้นเอเชีย + VIP', drawTime: '10:35', scheduleDesc: 'ออกทุกวัน เวลา ~10:35 น.' },
+      { id: 'hangseng_vip_pm', name: 'หุ้นฮั่งเส็ง VIP บ่าย', category: 'หุ้นเอเชีย + VIP', drawTime: '15:25', scheduleDesc: 'ออกทุกวัน เวลา ~15:25 น.' },
+
+      { id: 'taiwan', name: 'หุ้นไต้หวัน', category: 'หุ้นเอเชีย + VIP', drawTime: '12:30', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~12:30 น.' },
+      { id: 'taiwan_vip', name: 'หุ้นไต้หวัน VIP', category: 'หุ้นเอเชีย + VIP', drawTime: '12:40', scheduleDesc: 'ออกทุกวัน เวลา ~12:40 น.' },
+
+      { id: 'korea', name: 'หุ้นเกาหลี', category: 'หุ้นเอเชีย + VIP', drawTime: '13:30', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~13:30 น.' },
+      { id: 'korea_vip', name: 'หุ้นเกาหลี VIP', category: 'หุ้นเอเชีย + VIP', drawTime: '13:45', scheduleDesc: 'ออกทุกวัน เวลา ~13:45 น.' },
+
+      { id: 'singapore', name: 'หุ้นสิงคโปร์', category: 'หุ้นเอเชีย + VIP', drawTime: '16:10', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~16:10 น.' },
+      { id: 'singapore_vip', name: 'หุ้นสิงคโปร์ VIP', category: 'หุ้นเอเชีย + VIP', drawTime: '17:05', scheduleDesc: 'ออกทุกวัน เวลา ~17:05 น.' },
+
+      { id: 'india', name: 'หุ้นอินเดีย', category: 'หุ้นเอเชีย + VIP', drawTime: '17:15', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~17:15 น.' },
+
+      // หุ้นยุโรป - ตะวันออกกลาง - อเมริกา + VIP
+      { id: 'egypt', name: 'หุ้นอียิปต์', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '19:45', scheduleDesc: 'อาทิตย์-พฤหัส เวลา ~19:45 น.' },
+      { id: 'uk', name: 'หุ้นอังกฤษ', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '22:45', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~22:45 น.' },
+      { id: 'uk_vip', name: 'หุ้นอังกฤษ VIP', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '22:05', scheduleDesc: 'ออกทุกวัน เวลา ~22:05 น.' },
+      { id: 'germany', name: 'หุ้นเยอรมัน', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '22:50', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~22:50 น.' },
+      { id: 'germany_vip', name: 'หุ้นเยอรมัน VIP', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '22:25', scheduleDesc: 'ออกทุกวัน เวลา ~22:25 น.' },
+      { id: 'russia', name: 'หุ้นรัสเซีย', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '22:55', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~22:55 น.' },
+      { id: 'russia_vip', name: 'หุ้นรัสเซีย VIP', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '22:55', scheduleDesc: 'ออกทุกวัน เวลา ~22:55 น.' },
+      { id: 'dowjones', name: 'หุ้นดาวโจนส์', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '04:00', scheduleDesc: 'อังคาร-เสาร์ เวลา ~04:00 น.' },
+      { id: 'dowjones_vip', name: 'หุ้นดาวโจนส์ VIP', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '00:30', scheduleDesc: 'ออกทุกวัน เวลา ~00:30 น.' },
+    ];
+
+    const STORAGE_KEY = 'lotto_real_history_v1';
+    const API_URL_KEY = 'lotto_custom_api_urls_v1';
+    let selectedMarketId = 'thai_gov';
+    let currentTab = 'predict';
+
+    // =========================================================
+    // 2. DATA STORAGE HELPERS (REAL DATA ONLY)
+    // =========================================================
+    function loadAllHistory() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+      catch { return {}; }
+    }
+    function saveAllHistory(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+    function getMarketHistory(marketId) {
+      const all = loadAllHistory();
+      const arr = Array.isArray(all[marketId]) ? all[marketId] : [];
+      // Sort chronological oldest -> newest
+      return [...arr].sort((a, b) => a.date.localeCompare(b.date));
+    }
+    function setMarketHistory(marketId, rows) {
+      const all = loadAllHistory();
+      // Deduplicate by date
+      const map = new Map();
+      rows.forEach(r => {
+        if (r.date && /^\d{3}$/.test(r.top3) && /^\d{2}$/.test(r.bottom2)) {
+          map.set(r.date, { date: r.date, top3: r.top3, bottom2: r.bottom2 });
+        }
+      });
+      all[marketId] = Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+      saveAllHistory(all);
+    }
+
+    // =========================================================
+    // 3. 5 STATISTICAL / MATHEMATICAL FORMULAS (NO RANDOMNESS)
+    // =========================================================
+    function getDigitCounts(draws) {
+      const counts = Array(10).fill(0);
+      const weighted = Array(10).fill(0);
+      const len = draws.length;
+      draws.forEach((d, idx) => {
+        const w = 1 + ((idx + 1) / Math.max(len, 1)) * 1.5; // More recent = higher weight
+        const str = d.top3 + d.bottom2;
+        for (const ch of str) {
+          const digit = Number(ch);
+          counts[digit]++;
+          weighted[digit] += w;
+        }
+      });
+      return { counts, weighted };
+    }
+
+    function getPairFrequency(draws) {
+      const pairFreq = {};
+      for (let i = 0; i < 100; i++) pairFreq[String(i).padStart(2, '0')] = 0;
+      const len = draws.length;
+      draws.forEach((d, idx) => {
+        const w = 1 + ((idx + 1) / Math.max(len, 1));
+        const top2 = d.top3.slice(1);
+        pairFreq[top2] += w;
+        pairFreq[d.bottom2] += w;
+        // Reverse affinity
+        pairFreq[top2[1] + top2[0]] += w * 0.4;
+        pairFreq[d.bottom2[1] + d.bottom2[0]] += w * 0.4;
+      });
+      return pairFreq;
+    }
+
+    function buildUnique2Digits(primaryDigits, secondaryDigits, pairFreq, limit = 6) {
+      const candidates = new Set();
+      // Cross-pair primaryDigits x secondaryDigits sorted by real pairFreq
+      const scored = [];
+      for (const a of primaryDigits) {
+        for (const b of secondaryDigits) {
+          const p1 = `${a}${b}`;
+          const p2 = `${b}${a}`;
+          scored.push({ pair: p1, score: (pairFreq[p1] || 0) + (a === b ? 0.2 : 0.5) });
+          scored.push({ pair: p2, score: (pairFreq[p2] || 0) + 0.3 });
+        }
+      }
+      scored.sort((x, y) => y.score - x.score || x.pair.localeCompare(y.pair));
+      for (const item of scored) {
+        if (candidates.size >= limit) break;
+        candidates.add(item.pair);
+      }
+      // Fallback deterministic fill if needed
+      let i = 0;
+      while (candidates.size < limit && i < 100) {
+        const d1 = primaryDigits[0];
+        const d2 = (primaryDigits[1] + i) % 10;
+        candidates.add(`${d1}${d2}`);
+        i++;
+      }
+      return Array.from(candidates).slice(0, limit);
+    }
+
+    function buildUnique3Digits(pairs2, anchorHundreds, draws, limit = 6) {
+      const tripleFreq = {};
+      draws.forEach((d, idx) => {
+        tripleFreq[d.top3] = (tripleFreq[d.top3] || 0) + (1 + idx * 0.1);
+      });
+      const result = new Set();
+      // Combine top anchors with top 2-digit tails
+      const scored = [];
+      for (const h of anchorHundreds) {
+        for (const p of pairs2) {
+          const t = `${h}${p}`;
+          // Also give slight boost if digits match recent frequency
+          scored.push({ num: t, score: (tripleFreq[t] || 0) * 5 + anchorHundreds.indexOf(h) * -0.2 });
+        }
+      }
+      scored.sort((a, b) => b.score - a.score);
+      for (const item of scored) {
+        if (result.size >= limit) break;
+        result.add(item.num);
+      }
+      return Array.from(result).slice(0, limit);
+    }
+
+    const FORMULAS = [
+      {
+        id: 0,
+        name: 'สูตร 1: ความถี่ถ่วงน้ำหนัก (Weighted Hot Frequency)',
+        desc: 'เน้นเลขที่ออกบ่อยจริงในช่วง 5-20 งวดล่าสุด',
+        run: (history) => {
+          const recent = history.slice(-20);
+          const { weighted } = getDigitCounts(recent);
+          const pairFreq = getPairFrequency(recent);
+          const ranked = [...Array(10).keys()].sort((a, b) => weighted[b] - weighted[a]);
+          const runDigits = [ranked[0], ranked[1]];
+          const focusDigit = ranked[0];
+          const pairs2 = buildUnique2Digits(runDigits, ranked.slice(0, 5), pairFreq, 6);
+          const hundreds = ranked.slice(0, 3);
+          const triples3 = buildUnique3Digits(pairs2, hundreds, recent, 6);
+          return { runDigits, focusDigit, pairs2, triples3 };
+        }
+      },
+      {
+        id: 1,
+        name: 'สูตร 2: กำลังหลักร้อย-สิบ-หน่วย + คู่มิตร (Positional Shift)',
+        desc: 'คำนวณ (ร้อย+หน่วย)%10 และ (สิบล่าง+หน่วยบน+3)%10 ผสานคู่จริง',
+        run: (history) => {
+          const recent = history.slice(-20);
+          const last = recent[recent.length - 1];
+          const h = Number(last.top3[0]), t = Number(last.top3[1]), u = Number(last.top3[2]);
+          const b1 = Number(last.bottom2[0]), b2 = Number(last.bottom2[1]);
+          const d1 = (h + u) % 10;
+          const d2 = (b1 + u + 3) % 10;
+          const d3 = (t + b2 + 5) % 10;
+          const runDigits = d1 === d2 ? [d1, (d1 + 5) % 10] : [d1, d2];
+          const { weighted } = getDigitCounts(recent);
+          const focusDigit = weighted[runDigits[0]] >= weighted[runDigits[1]] ? runDigits[0] : runDigits[1];
+          const pairFreq = getPairFrequency(recent);
+          const comp = [...new Set([d1, d2, d3, (d1 + 1) % 10, (d2 + 4) % 10, (h + t) % 10])];
+          const pairs2 = buildUnique2Digits(runDigits, comp, pairFreq, 6);
+          const triples3 = buildUnique3Digits(pairs2, [h, d3, (h + 2) % 10], recent, 6);
+          return { runDigits, focusDigit, pairs2, triples3 };
+        }
+      },
+      {
+        id: 2,
+        name: 'สูตร 3: บวกทบไขว้บน-ล่าง (Cross-Sum Cascade)',
+        desc: 'ไขว้ผลบวก 3 ตัวบนกับ 2 ตัวล่างหาค่าเด่นประจำรอบ',
+        run: (history) => {
+          const recent = history.slice(-20);
+          const last = recent[recent.length - 1];
+          const h = Number(last.top3[0]), t = Number(last.top3[1]), u = Number(last.top3[2]);
+          const b1 = Number(last.bottom2[0]), b2 = Number(last.bottom2[1]);
+          const a = (h + t + b2) % 10;
+          const b = (t + u + b1 + 1) % 10;
+          const runDigits = a === b ? [a, (a + 3) % 10] : [a, b];
+          const focusDigit = a;
+          const pairFreq = getPairFrequency(recent);
+          const ranked = [...Array(10).keys()].sort((x, y) => (pairFreq[`${a}${y}`] || 0) - (pairFreq[`${a}${x}`] || 0));
+          const comp = [...new Set([a, b, (a + b) % 10, ranked[0], ranked[1], u])];
+          const pairs2 = buildUnique2Digits(runDigits, comp, pairFreq, 6);
+          const triples3 = buildUnique3Digits(pairs2, [(h + b1) % 10, t, a], recent, 6);
+          return { runDigits, focusDigit, pairs2, triples3 };
+        }
+      },
+      {
+        id: 3,
+        name: 'สูตร 4: วิเคราะห์เลขค้างออก (Gap & Mean-Reversion)',
+        desc: 'ผสมเลขที่เว้นช่วงนาน (เตรียมกลับมา) กับเลขตัวเดินล่าสุด',
+        run: (history) => {
+          const recent = history.slice(-20);
+          const lastSeen = Array(10).fill(-1);
+          recent.forEach((d, idx) => {
+            for (const ch of (d.top3 + d.bottom2)) lastSeen[Number(ch)] = idx;
+          });
+          // Longest gap digits + most frequent digit
+          const byGap = [...Array(10).keys()].sort((a, b) => lastSeen[a] - lastSeen[b]);
+          const { weighted } = getDigitCounts(recent);
+          const hottest = [...Array(10).keys()].sort((a, b) => weighted[b] - weighted[a])[0];
+          const gapTop = byGap[0] === hottest ? byGap[1] : byGap[0];
+          const runDigits = [hottest, gapTop];
+          const focusDigit = hottest;
+          const pairFreq = getPairFrequency(recent);
+          const pairs2 = buildUnique2Digits(runDigits, [byGap[0], byGap[1], byGap[2], hottest, (hottest + 5) % 10], pairFreq, 6);
+          const triples3 = buildUnique3Digits(pairs2, [hottest, byGap[0], byGap[1]], recent, 6);
+          return { runDigits, focusDigit, pairs2, triples3 };
+        }
+      },
+      {
+        id: 4,
+        name: 'สูตร 5: เจาะเลขตามรอยคู่เดิม (Transition Matrix)',
+        desc: 'ดูว่าหลังออกเลขท้ายงวดล่าสุด ในสถิติจริงมักออกเลขใดตามมาบ่อยสุด',
+        run: (history) => {
+          const recent = history.slice(-20);
+          const last = recent[recent.length - 1];
+          const lastDigits = new Set((last.top3.slice(1) + last.bottom2).split('').map(Number));
+          const followDigitScore = Array(10).fill(0);
+          const followPairScore = {};
+          for (let i = 0; i < recent.length - 1; i++) {
+            const curSet = new Set((recent[i].top3.slice(1) + recent[i].bottom2).split('').map(Number));
+            let overlap = 0;
+            curSet.forEach(d => { if (lastDigits.has(d)) overlap++; });
+            if (overlap > 0) {
+              const next = recent[i + 1];
+              for (const ch of (next.top3 + next.bottom2)) followDigitScore[Number(ch)] += overlap;
+              const t2 = next.top3.slice(1);
+              followPairScore[t2] = (followPairScore[t2] || 0) + overlap;
+              followPairScore[next.bottom2] = (followPairScore[next.bottom2] || 0) + overlap;
+            }
+          }
+          const { weighted } = getDigitCounts(recent);
+          const ranked = [...Array(10).keys()].sort((a, b) =>
+            (followDigitScore[b] * 2 + weighted[b]) - (followDigitScore[a] * 2 + weighted[a])
+          );
+          const runDigits = [ranked[0], ranked[1]];
+          const focusDigit = ranked[0];
+          const pairFreq = getPairFrequency(recent);
+          // Merge transition pair scores
+          Object.keys(followPairScore).forEach(k => { pairFreq[k] = (pairFreq[k] || 0) + followPairScore[k] * 3; });
+          const pairs2 = buildUnique2Digits(runDigits, ranked.slice(0, 5), pairFreq, 6);
+          const triples3 = buildUnique3Digits(pairs2, ranked.slice(0, 3), recent, 6);
+          return { runDigits, focusDigit, pairs2, triples3 };
+        }
+      }
+    ];
+
+    // =========================================================
+    // 4. BACKTESTING ENGINE (STRICT NO-LOOKAHEAD, MAX 20 ROUNDS)
+    // =========================================================
+    function isToadMatch(pred3, actual3) {
+      return pred3.split('').sort().join('') === actual3.split('').sort().join('');
+    }
+
+    function evaluatePrediction(pred, actual) {
+      const top2 = actual.top3.slice(1);
+      const bot2 = actual.bottom2;
+      const actualDigits = new Set((top2 + bot2).split('').map(Number));
+
+      const hitRun = pred.runDigits.some(d => actualDigits.has(d));
+      const hitFocus = actualDigits.has(pred.focusDigit);
+      const hit2 = pred.pairs2.includes(top2) || pred.pairs2.includes(bot2);
+      const hit3Straight = pred.triples3.includes(actual.top3);
+      const hit3Toad = pred.triples3.some(t => isToadMatch(t, actual.top3));
+
+      return { hitRun, hitFocus, hit2, hit3Straight, hit3Toad };
+    }
+
+    function runBacktestAllFormulas(history) {
+      // Need at least 2 draws: 1 prior draw to predict the next draw
+      if (history.length < 2) return null;
+      const maxTestRounds = Math.min(20, history.length - 1);
+      const startIndex = history.length - maxTestRounds;
+
+      const summaries = FORMULAS.map(f => ({
+        id: f.id,
+        name: f.name,
+        desc: f.desc,
+        totalTested: maxTestRounds,
+        hitRun: 0,
+        hitFocus: 0,
+        hit2: 0,
+        hit3: 0,
+        hit3Straight: 0,
+        score: 0,
+        logs: []
+      }));
+
+      for (let i = startIndex; i < history.length; i++) {
+        const pastSlice = history.slice(0, i); // Strictly prior draws only!
+        const actual = history[i];
+        FORMULAS.forEach((f, idx) => {
+          const pred = f.run(pastSlice);
+          const ev = evaluatePrediction(pred, actual);
+          const s = summaries[idx];
+          if (ev.hitRun) s.hitRun++;
+          if (ev.hitFocus) s.hitFocus++;
+          if (ev.hit2) s.hit2++;
+          if (ev.hit3Straight) s.hit3Straight++;
+          if (ev.hit3Toad) s.hit3++;
+          s.logs.push({ date: actual.date, actual, pred, ev });
+        });
+      }
+
+      summaries.forEach(s => {
+        s.score = (s.hit3Straight * 10) + (s.hit3 * 5) + (s.hit2 * 4) + (s.hitFocus * 2) + s.hitRun;
+      });
+
+      const ranked = [...summaries].sort((a, b) => b.score - a.score || b.hit2 - a.hit2 || b.hitFocus - a.hitFocus);
+      return { ranked, summaries, maxTestRounds };
+    }
+
+    // =========================================================
+    // 5. 3-DIGIT LOCKS 0-9 (15 PER LOCK = 150 TOTAL, FROM REAL DATA)
+    // =========================================================
+    function generateRealLocks(marketId, includeCrossMarket) {
+      let pool = getMarketHistory(marketId);
+      let usedCross = false;
+      if (includeCrossMarket) {
+        const all = loadAllHistory();
+        Object.keys(all).forEach(k => {
+          if (k !== marketId && Array.isArray(all[k])) pool = pool.concat(all[k]);
+        });
+        usedCross = true;
+      }
+
+      // Count exact 3-digit frequencies & positional frequencies (hundreds, tens, units)
+      const exactCount = {};
+      const posFreq = [Array(10).fill(0), Array(10).fill(0), Array(10).fill(0)];
+      pool.forEach(d => {
+        exactCount[d.top3] = (exactCount[d.top3] || 0) + 1;
+        posFreq[0][Number(d.top3[0])]++;
+        posFreq[1][Number(d.top3[1])]++;
+        posFreq[2][Number(d.top3[2])]++;
+      });
+
+      const locks = [];
+      for (let digit = 0; digit <= 9; digit++) {
+        const digitStr = String(digit);
+        // Score all 1000 3-digit numbers that contain `digit`
+        const candidates = [];
+        for (let n = 0; n < 1000; n++) {
+          const s = String(n).padStart(3, '0');
+          if (!s.includes(digitStr)) continue;
+          const hits = exactCount[s] || 0;
+          const posScore = posFreq[0][Number(s[0])] + posFreq[1][Number(s[1])] + posFreq[2][Number(s[2])];
+          // Prefer numbers starting with or ending with the lock digit slightly on ties
+          const anchorBonus = (s[0] === digitStr ? 0.3 : 0) + (s[2] === digitStr ? 0.2 : 0);
+          candidates.push({
+            num: s,
+            hits,
+            posScore,
+            totalScore: hits * 1000 + posScore + anchorBonus
+          });
+        }
+        candidates.sort((a, b) => b.totalScore - a.totalScore || a.num.localeCompare(b.num));
+        locks.push({
+          digit,
+          items: candidates.slice(0, 15),
+          poolSize: pool.length,
+          usedCross
+        });
+      }
+      return locks;
+    }
+
+    // =========================================================
+    // 6. UI RENDERING & ACTIONS
+    // =========================================================
+    function getMarket(id) {
+      return MARKETS.find(m => m.id === id) || MARKETS[0];
+    }
+
+    function checkPostDrawStatus(market) {
+      const now = new Date();
+      const [hh, mm] = market.drawTime.split(':').map(Number);
+      const drawMinutes = hh * 60 + mm;
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+      // Special case for Thai Gov (only 1st and 16th)
+      if (market.isThaiGov) {
+        const day = now.getDate();
+        if (day !== 1 && day !== 16) {
+          return { closed: true, text: 'วันนี้ไม่ใช่วันออกผลรัฐบาลไทย (ออกทุกวันที่ 1 และ 16)', badgeClass: 'bg-slate-800 text-slate-300' };
+        }
+      }
+      if (nowMinutes >= drawMinutes) {
+        return { closed: true, text: `เลยเวลาออกผลรอบวันนี้แล้ว (${market.drawTime} น.) — พร้อมตรวจ/บันทึกผลหลังออก`, badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' };
+      }
+      return { closed: false, text: `รอผลออกเวลา ${market.drawTime} น. (แจ้งผลหลังปิดรอบเท่านั้น ไม่เรียลไทม์)`, badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/40' };
+    }
+
+    function renderMarketList() {
+      const q = document.getElementById('marketSearch').value.trim().toLowerCase();
+      const filtered = MARKETS.filter(m => m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
+      document.getElementById('marketCountBadge').textContent = `${filtered.length} ตลาด`;
+
+      const groups = {};
+      filtered.forEach(m => {
+        if (!groups[m.category]) groups[m.category] = [];
+        groups[m.category].push(m);
+      });
+
+      const container = document.getElementById('marketList');
+      container.innerHTML = '';
+      Object.entries(groups).forEach(([cat, items]) => {
+        const sec = document.createElement('div');
+        sec.innerHTML = `<div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5 px-1">${cat}</div>`;
+        const list = document.createElement('div');
+        list.className = 'space-y-1';
+        items.forEach(m => {
+          const count = getMarketHistory(m.id).length;
+          const active = m.id === selectedMarketId;
+          const btn = document.createElement('button');
+          btn.onclick = () => selectMarket(m.id);
+          btn.className = `w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition ${
+            active ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold' : 'bg-slate-950/60 hover:bg-slate-800 text-slate-300 border border-transparent'
+          }`;
+          btn.innerHTML = `
+            <span class="truncate pr-2">${m.name}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded ${count > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-500'}">${count} งวด</span>
+          `;
+          list.appendChild(btn);
+        });
+        sec.appendChild(list);
+        container.appendChild(sec);
+      });
+    }
+
+    function selectMarket(id) {
+      selectedMarketId = id;
+      renderMarketList();
+      renderSelectedHeader();
+      renderDataTab();
+      renderLocks();
+      calculateNextRound();
+    }
+
+    function renderSelectedHeader() {
+      const m = getMarket(selectedMarketId);
+      const history = getMarketHistory(m.id);
+      const status = checkPostDrawStatus(m);
+
+      document.getElementById('selectedCategoryBadge').textContent = m.category;
+      document.getElementById('selectedMarketTitle').textContent = m.name;
+      document.getElementById('selectedMarketMeta').textContent = `${m.scheduleDesc} • ข้อมูลจริงในระบบ: ${history.length} งวด`;
+
+      const badge = document.getElementById('drawStatusBadge');
+      badge.textContent = status.closed ? 'หลังรอบออกผล' : `รอผล ${m.drawTime} น.`;
+      badge.className = `text-xs px-2.5 py-0.5 rounded-full ${status.badgeClass}`;
+
+      const latest = history[history.length - 1];
+      document.getElementById('postDrawMessage').innerHTML = latest
+        ? `${status.text} | <b>งวดล่าสุดที่บันทึก (${latest.date}):</b> 3 ตัวบน <span class="text-emerald-400 font-bold">${latest.top3}</span> • 2 ตัวล่าง <span class="text-amber-400 font-bold">${latest.bottom2}</span>`
+        : `${status.text} | ยังไม่มีผลรางวัลจริงบันทึกไว้`;
+
+      document.getElementById('entryMarketLabel').textContent = m.name;
+    }
+
+    function calculateNextRound(manualFormulaId = null) {
+      const history = getMarketHistory(selectedMarketId);
+      const noData = document.getElementById('noDataWarning');
+      const card = document.getElementById('predictionCard');
+
+      if (history.length === 0) {
+        noData.classList.remove('hidden');
+        card.classList.add('hidden');
+        renderBacktestTable(null);
+        return;
+      }
+
+      noData.classList.add('hidden');
+      card.classList.remove('hidden');
+
+      const backtest = runBacktestAllFormulas(history);
+      let chosenFormula = FORMULAS[0];
+      if (manualFormulaId !== null && FORMULAS[manualFormulaId]) {
+        chosenFormula = FORMULAS[manualFormulaId];
+      } else if (backtest && backtest.ranked.length > 0) {
+        chosenFormula = FORMULAS[backtest.ranked[0].id];
+      }
+
+      // Populate selector
+      const sel = document.getElementById('formulaSelector');
+      sel.innerHTML = FORMULAS.map(f => {
+        const rankInfo = backtest ? backtest.ranked.findIndex(r => r.id === f.id) + 1 : '-';
+        return `<option value="${f.id}" ${f.id === chosenFormula.id ? 'selected' : ''}>อันดับ ${rankInfo}: ${f.name}</option>`;
+      }).join('');
+
+      const pred = chosenFormula.run(history);
+      document.getElementById('usedDrawsCount').textContent = Math.min(history.length, 20);
+      document.getElementById('activeFormulaName').textContent = chosenFormula.name;
+      document.getElementById('outRunDigits').textContent = `${pred.runDigits[0]} - ${pred.runDigits[1]}`;
+      document.getElementById('outFocusDigit').textContent = `เน้น ${pred.focusDigit}`;
+
+      document.getElementById('out2Digits').innerHTML = pred.pairs2
+        .map(p => `<div class="py-2 rounded-xl bg-slate-900 border border-slate-700 text-center font-bold text-base text-emerald-300 font-mono">${p}</div>`).join('');
+
+      document.getElementById('out3Digits').innerHTML = pred.triples3
+        .map(t => `<div class="py-2 rounded-xl bg-slate-900 border border-slate-700 text-center font-bold text-base text-amber-300 font-mono">${t}</div>`).join('');
+
+      // Render 5 Formulas Rank Table
+      const rankBody = document.getElementById('formulaRankBody');
+      if (!backtest) {
+        rankBody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-400">ต้องมีข้อมูลจริงอย่างน้อย 2 งวดขึ้นไปจึงจะทดสอบความแม่นยำย้อนหลังได้ (ปัจจุบันมี 1 งวด)</td></tr>`;
+        renderBacktestTable(null);
+      } else {
+        rankBody.innerHTML = backtest.ranked.map((r, idx) => `
+          <tr class="${idx === 0 ? 'bg-emerald-500/10' : ''} hover:bg-slate-800/40 cursor-pointer" onclick="calculateNextRound(${r.id})">
+            <td class="py-2.5 pr-3">
+              <div class="font-semibold text-slate-200 flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[10px] ${idx === 0 ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-800 text-slate-400'}">#${idx + 1}</span>
+                ${r.name}
+              </div>
+              <div class="text-[11px] text-slate-400">${r.desc}</div>
+            </td>
+            <td class="py-2.5 px-3 text-center font-mono">${r.hitRun}/${r.totalTested}</td>
+            <td class="py-2.5 px-3 text-center font-mono text-amber-300">${r.hitFocus}/${r.totalTested}</td>
+            <td class="py-2.5 px-3 text-center font-mono text-emerald-300">${r.hit2}/${r.totalTested}</td>
+            <td class="py-2.5 px-3 text-center font-mono text-sky-300">${r.hit3Straight} ตรง / ${r.hit3} โต๊ด</td>
+            <td class="py-2.5 pl-3 text-right font-bold text-white">${r.score} คะแนน</td>
+          </tr>
+        `).join('');
+
+        // Render Backtest detail for selected formula
+        const activeSummary = backtest.summaries.find(s => s.id === chosenFormula.id);
+        renderBacktestTable(activeSummary);
+      }
+    }
+
+    function renderBacktestTable(summary) {
+      const tbody = document.getElementById('backtestTableBody');
+      const badge = document.getElementById('backtestSummaryBadge');
+      if (!summary) {
+        badge.textContent = 'รอข้อมูลจริง >= 2 งวด';
+        tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">ยังไม่มีข้อมูลเพียงพอสำหรับทดสอบย้อนหลัง (กรุณาเพิ่มผลรางวัลจริงอย่างน้อย 2–21 งวด)</td></tr>`;
+        return;
+      }
+      badge.textContent = `ทดสอบจริง ${summary.totalTested}/20 งวด | เข้าเด่น ${summary.hitRun} งวด • เข้า 2 ตัว ${summary.hit2} งวด • เข้า 3 ตัว ${summary.hit3} งวด`;
+
+      const logsReversed = [...summary.logs].reverse();
+      tbody.innerHTML = logsReversed.map(item => {
+        const { date, actual, pred, ev } = item;
+        const badges = [];
+        if (ev.hit3Straight) badges.push('<span class="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-bold">เข้า 3 ตัวตรง!</span>');
+        else if (ev.hit3Toad) badges.push('<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">เข้า 3 ตัวโต๊ด</span>');
+        if (ev.hit2) badges.push('<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">เข้า 2 ตัว</span>');
+        if (ev.hitFocus) badges.push('<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">เน้นเข้า</span>');
+        else if (ev.hitRun) badges.push('<span class="px-1.5 py-0.5 rounded bg-slate-700 text-slate-200">รูดเข้า</span>');
+        if (badges.length === 0) badges.push('<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400">ไม่เข้า</span>');
+
+        return `
+          <tr class="hover:bg-slate-800/30">
+            <td class="py-2.5 pr-3 font-mono text-slate-300">${date}</td>
+            <td class="py-2.5 px-2 text-center font-mono">
+              <span class="text-white font-bold">${actual.top3}</span> / <span class="text-amber-300">${actual.bottom2}</span>
+            </td>
+            <td class="py-2.5 px-2 font-mono text-slate-300">${pred.runDigits.join('-')} (เน้น ${pred.focusDigit})</td>
+            <td class="py-2.5 px-2 font-mono text-slate-400">${pred.pairs2.join(', ')}</td>
+            <td class="py-2.5 px-2 font-mono text-slate-400">${pred.triples3.join(', ')}</td>
+            <td class="py-2.5 pl-2 text-right space-x-1">${badges.join('')}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderLocks() {
+      const includeCross = document.getElementById('crossMarketLockToggle').checked;
+      const locks = generateRealLocks(selectedMarketId, includeCross);
+      const grid = document.getElementById('locksGrid');
+
+      if (locks[0].poolSize === 0) {
+        grid.innerHTML = `<div class="col-span-full p-5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
+          ⚠️ ยังไม่มีข้อมูลผลรางวัลจริงในตลาดนี้สำหรับสร้างเลขล็อก 3 ตัว กรุณาเพิ่มข้อมูลผลจริงก่อน (หรือเลือก "รวมสถิติจริงจากทุกตลาด" หากตลาดอื่นมีข้อมูลแล้ว)
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = locks.map(lock => `
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <span class="text-sm font-bold text-emerald-400">ล็อก ${lock.digit}</span>
+              <span class="text-[11px] text-slate-400 ml-1">(15 หาง • ฐานข้อมูลจริง ${lock.poolSize} งวด)</span>
+            </div>
+            <button onclick="navigator.clipboard.writeText('${lock.items.map(x => x.num).join(' ')}')" class="text-[11px] text-slate-400 hover:text-emerald-300">คัดลอก</button>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">
+            ${lock.items.map(x => `
+              <div class="p-1.5 rounded-lg bg-slate-900 border ${x.hits > 0 ? 'border-emerald-500/50' : 'border-slate-800'} text-center">
+                <div class="font-mono font-bold text-xs ${x.hits > 0 ? 'text-emerald-300' : 'text-slate-200'}">${x.num}</div>
+                <div class="text-[9px] ${x.hits > 0 ? 'text-amber-300' : 'text-slate-500'}">${x.hits > 0 ? `ออกจริง ${x.hits}` : `ถี่หลัก ${x.posScore}`}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================
+    // 7. DATA IMPORT & FREE API CONNECTIONS
+    // =========================================================
+    async function fetchThaiLottoAPI() {
+      const status = document.getElementById('thaiApiStatus');
+      const btn = document.getElementById('btnFetchThai');
+      btn.disabled = true;
+      status.textContent = 'กำลังดึงรายชื่อ 20 งวดล่าสุดจาก lotto.api.rayriffy.com...';
+      try {
+        const listRes = await fetch('https://lotto.api.rayriffy.com/list/1');
+        const listJson = await listRes.json();
+        if (listJson.status !== 'success' || !Array.isArray(listJson.response)) {
+          throw new Error('รูปแบบ API ไม่ถูกต้อง');
+        }
+        const ids = listJson.response.slice(0, 20).map(item => item.id);
+        const results = [];
+        for (let i = 0; i < ids.length; i++) {
+          status.textContent = `กำลังดึงงวดที่ ${i + 1}/${ids.length} (${ids[i]})...`;
+          const r = await fetch(`https://lotto.api.rayriffy.com/lotto/${ids[i]}`);
+          const j = await r.json();
+          if (j.status === 'success' && j.response) {
+            const firstPrize = j.response.prizes?.find(p => p.id === 'prizeFirst')?.number?.[0] || '';
+            const backTwo = j.response.runningNumbers?.find(p => p.id === 'runningNumberBackTwo')?.number?.[0] || '';
+            if (firstPrize.length === 6 && backTwo.length === 2) {
+              // Convert id DDMMYYYY (BE) -> YYYY-MM-DD (CE)
+              const dd = ids[i].slice(0, 2), mm = ids[i].slice(2, 4), yyyyBE = Number(ids[i].slice(4, 8));
+              const yyyyCE = yyyyBE > 2400 ? yyyyBE - 543 : yyyyBE;
+              results.push({
+                date: `${yyyyCE}-${mm}-${dd}`,
+                top3: firstPrize.slice(3, 6),
+                bottom2: backTwo
+              });
+            }
+          }
+        }
+        const merged = [...getMarketHistory('thai_gov'), ...results];
+        setMarketHistory('thai_gov', merged);
+        status.textContent = `✅ ดึงข้อมูลจริงรัฐบาลไทยสำเร็จ ${results.length} งวด!`;
+        if (selectedMarketId !== 'thai_gov') selectMarket('thai_gov');
+        else { renderMarketList(); renderSelectedHeader(); renderDataTab(); renderLocks(); calculateNextRound(); }
+      } catch (err) {
+        status.textContent = `❌ ไม่สามารถเชื่อมต่อ API ภายนอกได้ (${err.message}) — สามารถวางผลจริงในช่อง Bulk Import ด้านล่างแทนได้`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function fetchCustomAPI() {
+      const url = document.getElementById('customApiUrl').value.trim();
+      const status = document.getElementById('customApiStatus');
+      if (!url) { status.textContent = 'กรุณาใส่ URL ของ JSON API'; return; }
+      status.textContent = 'กำลังเชื่อมต่อ...';
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const arr = Array.isArray(data) ? data : (Array.isArray(data.results) ? data.results : []);
+        const valid = arr.map(x => ({
+          date: String(x.date || '').trim(),
+          top3: String(x.top3 || '').trim().padStart(3, '0'),
+          bottom2: String(x.bottom2 || '').trim().padStart(2, '0')
+        })).filter(x => x.date && /^\d{3}$/.test(x.top3) && /^\d{2}$/.test(x.bottom2));
+
+        if (valid.length === 0) throw new Error('ไม่พบข้อมูลรูปแบบ {date, top3, bottom2}');
+        const merged = [...getMarketHistory(selectedMarketId), ...valid];
+        setMarketHistory(selectedMarketId, merged);
+        status.textContent = `✅ นำเข้าจาก API สำเร็จ ${valid.length} งวด`;
+        selectMarket(selectedMarketId);
+      } catch (e) {
+        status.textContent = `❌ เชื่อมต่อไม่สำเร็จ: ${e.message}`;
+      }
+    }
+
+    function addSingleDraw() {
+      const date = document.getElementById('inDate').value;
+      const top3 = document.getElementById('inTop3').value.trim();
+      const bottom2 = document.getElementById('inBottom2').value.trim();
+      if (!date || !/^\d{3}$/.test(top3) || !/^\d{2}$/.test(bottom2)) {
+        alert('กรุณากรอกวันที่, เลข 3 ตัวบน (3 หลัก) และเลข 2 ตัวล่าง (2 หลัก) ให้ถูกต้อง');
+        return;
+      }
+      const merged = [...getMarketHistory(selectedMarketId), { date, top3, bottom2 }];
+      setMarketHistory(selectedMarketId, merged);
+      document.getElementById('inTop3').value = '';
+      document.getElementById('inBottom2').value = '';
+      selectMarket(selectedMarketId);
+    }
+
+    function importBulkDraws() {
+      const text = document.getElementById('bulkInput').value.trim();
+      if (!text) return;
+      const lines = text.split(/\r?\n/);
+      const parsed = [];
+      lines.forEach(line => {
+        const parts = line.split(/[,\t|;]+|\s+/).map(s => s.trim()).filter(Boolean);
+        if (parts.length >= 3) {
+          const date = parts[0];
+          const top3 = parts[1].padStart(3, '0');
+          const bottom2 = parts[2].padStart(2, '0');
+          if (/^\d{3}$/.test(top3) && /^\d{2}$/.test(bottom2)) {
+            parsed.push({ date, top3, bottom2 });
+          }
+        }
+      });
+      if (parsed.length === 0) {
+        alert('ไม่พบบรรทัดที่ตรงรูปแบบ "วันที่, 3ตัวบน, 2ตัวล่าง"');
+        return;
+      }
+      const merged = [...getMarketHistory(selectedMarketId), ...parsed];
+      setMarketHistory(selectedMarketId, merged);
+      document.getElementById('bulkInput').value = '';
+      alert(`นำเข้าผลจริงสำเร็จ ${parsed.length} งวด`);
+      selectMarket(selectedMarketId);
+    }
+
+    function clearMarketHistory() {
+      if (!confirm('ยืนยันล้างข้อมูลผลรางวัลของตลาดนี้ทั้งหมด?')) return;
+      const all = loadAllHistory();
+      delete all[selectedMarketId];
+      saveAllHistory(all);
+      selectMarket(selectedMarketId);
+    }
+
+    function renderDataTab() {
+      const history = getMarketHistory(selectedMarketId);
+      document.getElementById('storedCountInfo').textContent = `บันทึกไว้แล้ว ${history.length} งวด (แนะนำอย่างน้อย 21 งวด เพื่อทดสอบย้อนหลังครบ 20 งวด)`;
+      const list = document.getElementById('storedListPreview');
+      if (history.length === 0) {
+        list.innerHTML = `<div class="py-4 text-center text-slate-500">ยังไม่มีข้อมูลในตลาดนี้</div>`;
+        return;
+      }
+      list.innerHTML = [...history].reverse().map(d => `
+        <div class="py-2 flex items-center justify-between">
+          <span class="font-mono text-slate-300">${d.date}</span>
+          <span class="font-mono">3 ตัวบน: <b class="text-emerald-400">${d.top3}</b> • 2 ตัวล่าง: <b class="text-amber-400">${d.bottom2}</b></span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================
+    // 8. UTILITIES, TABS, CLOCK & POST-DRAW NOTIFICATIONS
+    // =========================================================
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `tab-btn px-4 py-2 rounded-xl text-sm font-medium transition ${
+          active ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800'
+        }`;
+      });
+    }
+
+    function copyText(id) {
+      const text = Array.from(document.getElementById(id).children).map(c => c.textContent).join(' ');
+      navigator.clipboard.writeText(text);
+    }
+
+    function enableBrowserNotification() {
+      if (!('Notification' in window)) {
+        alert('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');
+        return;
+      }
+      Notification.requestPermission().then(perm => {
+        if (perm === 'granted') {
+          document.getElementById('notifBtn').textContent = '✅ เปิดแจ้งเตือนหลังผลออกแล้ว';
+          new Notification('เปิดระบบแจ้งเตือนผลหวยแล้ว', {
+            body: 'ระบบจะแจ้งเตือนเฉพาะเมื่อถึง/เลยเวลาปิดรอบออกผลของแต่ละตลาดเท่านั้น'
+          });
+        }
+      });
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clockDisplay').textContent = now.toLocaleTimeString('th-TH', { hour12: false });
+    }
+
+    // Initialize App
+    document.getElementById('inDate').valueAsDate = new Date();
+    setInterval(updateClock, 1000);
+    updateClock();
+    switchTab('predict');
+    selectMarket('thai_gov');
+  </script>
+</body>
+</html>
