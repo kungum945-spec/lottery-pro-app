@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบคำนวณหวยหุ้น ฮานอย ลาว รัฐบาลไทย (46 ตลาด • ผลจริง 20 งวด)</title>
+  <title>ระบบคำนวณหวยหุ้น ฮานอย ลาว รัฐบาลไทย (สูตรเดียว เด่นคู่สมมาตร +5)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
@@ -14,6 +14,11 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
+  <!-- Toast Notification -->
+  <div id="copyToast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs shadow-xl shadow-emerald-500/20">
+    ✅ คัดลอกเรียบร้อยแล้ว!
+  </div>
+
   <!-- Header -->
   <header class="bg-slate-900/95 border-b border-slate-800 sticky top-0 z-30 backdrop-blur">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -21,7 +26,7 @@
         <h1 class="text-lg md:text-xl font-bold text-emerald-400 flex items-center gap-2">
           <span>🎯 ระบบคำนวณหวยหุ้น ฮานอย ลาว &amp; รัฐบาลไทย</span>
         </h1>
-        <p class="text-xs text-slate-400">สูตรเด่นเน้นตัวเดียว 4 สูตร • เน้น 1 สูตรเข้าดีสุด • วินอัตโนมัติ 2 ตัว &amp; 3 ตัว • สถิติจริง 20 งวด (ไม่จำลอง)</p>
+        <p class="text-xs text-slate-400">สูตรเดียวเน้นๆ • คู่สมมาตร +5 (0-5, 1-6, 2-7, 3-8, 4-9 ไป-กลับ) • สถิติผลจริง 20 งวดไม่จำลอง</p>
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="clockDisplay" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-mono"></span>
@@ -62,7 +67,11 @@
             <p id="selectedMarketMeta" class="text-xs text-slate-400 mt-1"></p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button onclick="calculateNextRound(true)"
+            <button onclick="copySingleResult(this)"
+              class="px-4 py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-semibold text-xs transition cursor-pointer flex items-center gap-1.5">
+              📋 คัดลอกผลคำนวณ
+            </button>
+            <button onclick="calculateNextRound()"
               class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition cursor-pointer flex items-center gap-2">
               ⚡ คำนวณงวดต่อไป
             </button>
@@ -81,7 +90,7 @@
       <!-- Navigation Tabs -->
       <nav class="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
         <button onclick="switchTab('predict')" data-tab="predict" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition">
-          🎯 สูตรเด่นตัวเดียว (4 สูตร) &amp; วินอัตโนมัติ
+          🎯 คำนวณงวดถัดไป (สูตรเดียว +5)
         </button>
         <button onclick="switchTab('backtest')" data-tab="backtest" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition">
           📜 สถิติเลขเข้าย้อนหลัง 20 งวด (ผลจริง)
@@ -91,7 +100,7 @@
         </button>
       </nav>
 
-      <!-- TAB 1: 4 SINGLE-DIGIT FORMULAS + AUTO WIN -->
+      <!-- TAB 1: SINGLE FORMULA PREDICT -->
       <section id="tab-predict" class="tab-panel space-y-5">
         <div id="noDataWarning" class="hidden p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm space-y-2">
           <p class="font-semibold">⚠️ ตลาดนี้ยังไม่มีตารางผลรางวัลย้อนหลังในฐานข้อมูลสาธารณะ</p>
@@ -110,111 +119,55 @@
 
         <div id="predictionCard" class="hidden space-y-5">
 
-          <!-- Best Highlighted Formula Hero -->
-          <div class="bg-gradient-to-r from-amber-500/15 via-emerald-500/10 to-slate-900 border-2 border-amber-500/60 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-            <div class="space-y-1">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-bold text-xs">⭐ สูตรเน้นที่เลขเข้าดีที่สุด</span>
-                <span id="bestFormulaHitBadge" class="text-xs text-emerald-300 font-semibold"></span>
-              </div>
-              <h3 id="bestFormulaTitle" class="text-lg font-bold text-white"></h3>
-              <p id="bestFormulaDesc" class="text-xs text-slate-300"></p>
-            </div>
-            <div class="flex items-center gap-4 bg-slate-950/90 border border-amber-500/40 rounded-2xl px-6 py-3">
-              <div class="text-right">
-                <div class="text-[11px] text-amber-300">เด่นเน้นตัวเดียว</div>
-                <div class="text-[10px] text-slate-400">งวดถัดไป</div>
-              </div>
-              <div id="bestFormulaDigit" class="text-5xl font-extrabold text-amber-400 font-mono"></div>
-            </div>
-          </div>
-
-          <!-- 4 Single-Digit Formulas Grid -->
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="font-semibold text-sm text-slate-200">ผลคำนวณเด่นตัวเดียวทั้ง 4 สูตร (เรียงตามสถิติเข้าจริงย้อนหลังสูงสุด 20 งวด)</h3>
-              <span class="text-xs text-slate-400">วัดผลเข้าใน 2 ตัวบน-ล่าง และ 3 ตัวบน</span>
-            </div>
-            <div id="formulas4Grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
-          </div>
-
-          <!-- AUTO WIN GENERATOR (2D & 3D) -->
-          <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl p-5 space-y-4">
+          <!-- Main Single Formula Result Card -->
+          <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/30 border-2 border-emerald-500/50 rounded-3xl p-6 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="font-bold text-base text-emerald-300">🎰 ช่องใส่วินเลขอัตโนมัติ (จับวิน 2 ตัว &amp; 3 ตัว)</h3>
-                <p class="text-xs text-slate-400">พิมพ์เลขเอง หรือกดปุ่มดึงเลขเด่นจาก 4 สูตรมาใส่วินอัตโนมัติ พร้อมเช็กสถิติเข้าจริง</p>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold">
+                  สูตรเดียว: สถิติถ่วงน้ำหนัก 20 งวด + ตามรอยงวดล่าสุด (คู่สมมาตร +5)
+                </span>
+                <p id="singleHitSummaryLine" class="text-xs text-slate-300 mt-2"></p>
               </div>
-              <div class="flex flex-wrap gap-2">
-                <button onclick="autoFillWinFromFormulas(4)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700">
-                  ⚡ วินเฉพาะเลข 4 สูตร
-                </button>
-                <button onclick="autoFillWinFromFormulas(5)" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs text-slate-950 font-bold">
-                  ⚡ วิน 5 ตัวอัตโนมัติ (แนะนำ)
-                </button>
-                <button onclick="autoFillWinFromFormulas(6)" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-xs text-sky-300 border border-sky-500/40">
-                  ⚡ วิน 6 ตัวอัตโนมัติ
-                </button>
+              <button onclick="copySingleResult(this)"
+                class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow transition">
+                📋 คัดลอกเลขเด่นงวดนี้
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Focus Digit -->
+              <div class="bg-slate-950/90 border border-amber-500/40 rounded-2xl p-6 flex items-center justify-between">
+                <div>
+                  <div class="text-xs text-amber-300 font-semibold">1) เลขเด่นตัวเดียวที่คำนวณได้ (ตัวเน้น)</div>
+                  <div class="text-[11px] text-slate-400 mt-1">คัดจากน้ำหนักสถิติจริง + แนวโน้มตามงวดก่อน</div>
+                </div>
+                <div id="outFocusDigit" class="w-20 h-20 rounded-2xl bg-amber-500 text-slate-950 font-extrabold text-5xl font-mono flex items-center justify-center shadow-lg shadow-amber-500/20"></div>
+              </div>
+
+              <!-- +5 Symmetric Pair -->
+              <div class="bg-slate-950/90 border border-emerald-500/40 rounded-2xl p-6 flex items-center justify-between">
+                <div>
+                  <div class="text-xs text-emerald-300 font-semibold">2) เด่นคู่ประกบคงที่ (+5)</div>
+                  <div id="outPairExplain" class="text-[11px] text-slate-300 mt-1"></div>
+                </div>
+                <div id="outPairDisplay" class="px-6 py-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-300 font-extrabold text-5xl font-mono tracking-wider"></div>
               </div>
             </div>
 
-            <!-- Digit Input + Quick Keypad 0-9 -->
-            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-3">
-              <div class="flex flex-wrap items-center gap-3">
-                <div class="flex-1 min-w-[220px]">
-                  <label class="block text-[11px] text-slate-400 mb-1">ช่องใส่เลขวิน (พิมพ์เลข 0-9 เช่น 13579 หรือกดปุ่มด้านข้าง)</label>
-                  <input type="text" id="winInput" oninput="onWinInputChange()" placeholder="ใส่เลข 2–8 ตัว เช่น 02579"
-                    class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-emerald-300 font-mono text-lg font-bold tracking-widest focus:outline-none focus:border-emerald-500" />
-                </div>
-                <div class="flex flex-wrap gap-1.5 pt-4 sm:pt-0" id="winKeypad"></div>
-              </div>
-
-              <!-- Win Options -->
-              <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 border-t border-slate-800 text-xs text-slate-300">
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <input type="checkbox" id="opt2Rev" checked onchange="renderWinResults()" class="accent-emerald-500">
-                  2 ตัวไป-กลับ
-                </label>
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <input type="checkbox" id="opt2Double" onchange="renderWinResults()" class="accent-emerald-500">
-                  รวมเบิ้ล 2 ตัว (เช่น 11, 22)
-                </label>
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <input type="checkbox" id="opt3Straight" onchange="renderWinResults()" class="accent-sky-500">
-                  3 ตัวตรง (สลับทุกหน้า) <span class="text-[10px] text-slate-400">(ไม่ติ๊ก = 3 ตัวโต๊ด)</span>
-                </label>
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <input type="checkbox" id="opt3Double" onchange="renderWinResults()" class="accent-sky-500">
-                  รวม 3 ตัวหาม/เบิ้ล
-                </label>
-                <label class="flex items-center gap-1.5 cursor-pointer text-amber-300 font-medium">
-                  <input type="checkbox" id="optFilterBest" onchange="renderWinResults()" class="accent-amber-500">
-                  คัดเฉพาะชุดที่ติดเด่นสูตรเน้น (<span id="optBestDigitLabel"></span>)
-                </label>
-              </div>
+            <!-- 5 Symmetric Pairs Reference Bar -->
+            <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+              <div class="text-[11px] text-slate-400 mb-2.5">ตารางอ้างอิงคู่สมมาตรคงที่ (+5) ไป-กลับ:</div>
+              <div id="symmetricRefBar" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs"></div>
             </div>
+          </div>
 
-            <!-- Win Real Check Bar -->
-            <div id="winRealHitBar" class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2"></div>
-
-            <!-- Generated 2D & 3D Win Grids -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
-                <div class="flex items-center justify-between mb-3">
-                  <span class="text-xs font-semibold text-emerald-300">ชุดวิน 2 ตัว (<span id="win2Count">0</span> หาง)</span>
-                  <button onclick="copyWin('win2Box')" class="text-[11px] px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30">คัดลอก 2 ตัว</button>
-                </div>
-                <div id="win2Box" class="flex flex-wrap gap-1.5 max-h-56 overflow-y-auto scrollbar-thin"></div>
-              </div>
-
-              <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
-                <div class="flex items-center justify-between mb-3">
-                  <span class="text-xs font-semibold text-sky-300">ชุดวิน 3 ตัว (<span id="win3Count">0</span> หาง)</span>
-                  <button onclick="copyWin('win3Box')" class="text-[11px] px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 hover:bg-sky-500/30">คัดลอก 3 ตัว</button>
-                </div>
-                <div id="win3Box" class="flex flex-wrap gap-1.5 max-h-56 overflow-y-auto scrollbar-thin"></div>
-              </div>
+          <!-- Quick Preview of Last 5 Real Hits -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-semibold text-sm text-white">ผลคำนวณ 5 งวดล่าสุด (เทียบผลจริง)</h3>
+              <button onclick="switchTab('backtest')" class="text-xs text-emerald-400 hover:underline">ดูครบ 20 งวด ➜</button>
             </div>
+            <div id="miniRecentList" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5"></div>
           </div>
 
         </div>
@@ -227,23 +180,25 @@
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <h3 class="font-semibold text-sm text-white">ตารางสถิติเลขเข้าย้อนหลังสูงสุด 20 งวด (ผลจริง 100% ไม่จำลอง)</h3>
-              <p class="text-xs text-slate-400">แสดงเลขเด่นตัวเดียวที่คำนวณได้ก่อนออกผลจริงทั้ง 4 สูตร และผลของชุดวิน 5 ตัวอัตโนมัติในแต่ละงวด</p>
+              <h3 class="font-semibold text-sm text-white">สถิติเลขเข้าย้อนหลังสูงสุด 20 งวด (ผลจริง 100% ไม่จำลอง)</h3>
+              <p class="text-xs text-slate-400">คำนวณด้วยสูตรเดียวโดยใช้เฉพาะข้อมูลก่อนหน้างวดนั้นๆ เทียบกับผลจริง</p>
             </div>
-            <span id="backtestSummaryBadge" class="text-xs px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30"></span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="backtestSummaryBadge" class="text-xs px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30"></span>
+              <button onclick="copyBacktestSummary(this)" class="text-xs px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700">
+                📋 คัดลอกสถิติ 20 งวด
+              </button>
+            </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left">
               <thead class="text-slate-400 border-b border-slate-800">
                 <tr>
                   <th class="py-2 pr-3">งวด/วันที่</th>
-                  <th class="py-2 px-2 text-center">ผลจริง (บน / ล่าง)</th>
-                  <th class="py-2 px-2 text-center">สูตร 1</th>
-                  <th class="py-2 px-2 text-center">สูตร 2</th>
-                  <th class="py-2 px-2 text-center">สูตร 3</th>
-                  <th class="py-2 px-2 text-center">สูตร 4</th>
-                  <th class="py-2 px-2">วิน 5 ตัวอัตโนมัติ</th>
-                  <th class="py-2 pl-2 text-right">ผลจริงที่ได้</th>
+                  <th class="py-2 px-3 text-center">ผลจริง (3 ตัวบน / 2 ตัวล่าง)</th>
+                  <th class="py-2 px-3 text-center">เด่นตัวเดียวที่คำนวณได้</th>
+                  <th class="py-2 px-3 text-center">เด่นคู่ประกบ (+5)</th>
+                  <th class="py-2 pl-3 text-right">สถานะผลจริง</th>
                 </tr>
               </thead>
               <tbody id="backtestTableBody" class="divide-y divide-slate-800/70"></tbody>
@@ -277,7 +232,7 @@
 
             <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
               <span class="text-xs font-semibold text-sky-400">เชื่อมต่อ Custom Free JSON API (สำหรับตลาดที่เลือก)</span>
-              <p class="text-[11px] text-slate-400">รองรับ JSON Array รูปแบบ <code>[{"date":"2026-12-02","top3":"482","bottom2":"19"}]</code></p>
+              <p class="text-[11px] text-slate-400">รองรับ JSON Array รูปแบบ <code>[{"date":"2026-12-03","top3":"482","bottom2":"19"}]</code></p>
               <div class="flex gap-2">
                 <input type="url" id="customApiUrl" placeholder="https://your-free-api.example.com/results.json"
                   class="flex-1 px-3 py-1.5 text-xs rounded-xl bg-slate-900 border border-slate-700 text-slate-200">
@@ -321,7 +276,7 @@
             </div>
             <button onclick="clearMarketHistory()" class="text-xs text-rose-400 hover:underline">ล้างข้อมูลตลาดนี้</button>
           </div>
-          <textarea id="bulkInput" rows="4" placeholder="ตัวอย่าง:&#10;2026-12-02, 482, 19&#10;2026-12-01, 905, 34"
+          <textarea id="bulkInput" rows="4" placeholder="ตัวอย่าง:&#10;2026-12-03, 482, 19&#10;2026-12-02, 905, 34"
             class="w-full p-3 text-xs rounded-xl bg-slate-950 border border-slate-700 text-slate-200 font-mono"></textarea>
           <div class="flex items-center justify-between">
             <span id="storedCountInfo" class="text-xs text-slate-400"></span>
@@ -345,7 +300,6 @@
     // 1. MARKETS CONFIGURATION (46 MARKETS)
     // =========================================================
     const MARKETS = [
-      // รัฐบาลไทย & เพื่อนบ้าน & ฮานอย & ลาว
       { id: 'thai_gov', name: 'รัฐบาลไทย', category: 'รัฐบาลไทย / ฮานอย / ลาว', drawTime: '15:30', scheduleDesc: 'ออกทุกวันที่ 1 และ 16 เวลา ~15:30 น.', isThaiGov: true },
 
       { id: 'hanoi_hd', name: 'หวยฮานอย HD', category: 'รัฐบาลไทย / ฮานอย / ลาว', drawTime: '11:30', scheduleDesc: 'ออกทุกวัน เวลา ~11:30 น.' },
@@ -366,7 +320,6 @@
       { id: 'laos_star_vip', name: 'หวยลาวสตาร์ VIP', category: 'รัฐบาลไทย / ฮานอย / ลาว', drawTime: '22:00', scheduleDesc: 'ออกทุกวัน เวลา ~22:00 น.' },
       { id: 'laos_redcross', name: 'หวยลาวกาชาด', category: 'รัฐบาลไทย / ฮานอย / ลาว', drawTime: '23:30', scheduleDesc: 'ออกทุกวัน เวลา ~23:30 น.' },
 
-      // หุ้นไทย & เอเชีย + VIP
       { id: 'thai_evening', name: 'หุ้นไทยเย็น', category: 'หุ้นไทย & เอเชีย + VIP', drawTime: '16:40', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~16:40 น.' },
       { id: 'nikkei_am', name: 'หุ้นนิเคอิ เช้า', category: 'หุ้นไทย & เอเชีย + VIP', drawTime: '09:30', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~09:30 น.' },
       { id: 'nikkei_pm', name: 'หุ้นนิเคอิ บ่าย', category: 'หุ้นไทย & เอเชีย + VIP', drawTime: '13:00', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~13:00 น.' },
@@ -394,7 +347,6 @@
 
       { id: 'india', name: 'หุ้นอินเดีย', category: 'หุ้นไทย & เอเชีย + VIP', drawTime: '17:30', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~17:30 น.' },
 
-      // หุ้นยุโรป - ตะวันออกกลาง - อเมริกา + VIP
       { id: 'egypt', name: 'หุ้นอียิปต์', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '19:45', scheduleDesc: 'อาทิตย์-พฤหัส เวลา ~19:45 น.' },
       { id: 'uk', name: 'หุ้นอังกฤษ', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '23:30', scheduleDesc: 'จันทร์-ศุกร์ เวลา ~23:30 น.' },
       { id: 'uk_vip', name: 'หุ้นอังกฤษ VIP', category: 'หุ้นยุโรป-อเมริกา + VIP', drawTime: '21:50', scheduleDesc: 'ออกทุกวัน เวลา ~21:50 น.' },
@@ -794,10 +746,11 @@
       ]
     };
 
-    const STORAGE_KEY = 'lotto_real_history_v4';
-    let selectedMarketId = 'hanoi_normal';
+    const STORAGE_KEY = 'lotto_real_history_v6';
+    let selectedMarketId = 'laos_tv';
     let currentTab = 'predict';
-    let currentBestDigit = null;
+    let currentResultCache = null;
+    let currentBacktestCache = null;
 
     function buildSeedObject() {
       const obj = {};
@@ -851,128 +804,148 @@
     }
 
     // =========================================================
-    // 3. 4 SINGLE-DIGIT FOCUS FORMULAS (สูตรเด่นเน้นตัวเดียว 4 สูตร)
+    // 3. CLIPBOARD COPY HELPERS (HTTPS + file:// FALLBACK)
     // =========================================================
-    function getWeightedScores(draws) {
-      const scores = Array(10).fill(0);
-      const len = draws.length;
-      draws.forEach((d, idx) => {
-        const w = 1 + ((idx + 1) / Math.max(len, 1)) * 1.6;
-        scores[Number(d.top3[0])] += w * 0.4;
-        scores[Number(d.top3[1])] += w;
-        scores[Number(d.top3[2])] += w;
-        scores[Number(d.bottom2[0])] += w;
-        scores[Number(d.bottom2[1])] += w;
-      });
-      return scores;
+    function copyToClipboard(text, btnEl = null) {
+      if (!text) return;
+      const done = () => {
+        const toast = document.getElementById('copyToast');
+        toast.classList.remove('hidden');
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 1800);
+        if (btnEl) {
+          const oldHtml = btnEl.innerHTML;
+          btnEl.innerHTML = '✅ คัดลอกแล้ว';
+          setTimeout(() => { btnEl.innerHTML = oldHtml; }, 1400);
+        }
+      };
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
     }
 
-    const FORMULAS = [
-      {
-        id: 0,
-        shortName: 'สูตร 1',
-        name: 'สูตร 1: เด่นตัวเดียวความถี่ถ่วงน้ำหนัก 20 งวด',
-        desc: 'คัดเลขตัวเดียวที่ออกใน 2 ตัวบน-ล่างบ่อยที่สุดในช่วง 20 งวดล่าสุด',
-        runSingle: (history) => {
-          const recent = history.slice(-20);
-          const sc = getWeightedScores(recent);
-          return [...Array(10).keys()].sort((a, b) => sc[b] - sc[a])[0];
-        }
-      },
-      {
-        id: 1,
-        shortName: 'สูตร 2',
-        name: 'สูตร 2: เด่นตัวเดียวกำลังร้อย-หน่วยบน+สิบล่าง',
-        desc: 'สูตรตายตัว: (หลักร้อยบน + หลักหน่วยบน + หลักสิบล่าง + 2) % 10 จากงวดล่าสุด',
-        runSingle: (history) => {
-          const last = history[history.length - 1];
-          const h = Number(last.top3[0]);
-          const u = Number(last.top3[2]);
-          const b1 = Number(last.bottom2[0]);
-          return (h + u + b1 + 2) % 10;
-        }
-      },
-      {
-        id: 2,
-        shortName: 'สูตร 3',
-        name: 'สูตร 3: เด่นตัวเดียวตามรอยงวดก่อน (Transition)',
-        desc: 'ค้นหาในสถิติจริงว่าหลังออกเลขงวดล่าสุด มักมีเลขตัวเดียวใดออกตามในงวดถัดไปบ่อยที่สุด',
-        runSingle: (history) => {
-          const recent = history.slice(-25);
-          const last = recent[recent.length - 1];
-          const lastSet = new Set((last.top3.slice(1) + last.bottom2).split('').map(Number));
-          const follow = Array(10).fill(0);
-          for (let i = 0; i < recent.length - 1; i++) {
-            const curSet = new Set((recent[i].top3.slice(1) + recent[i].bottom2).split('').map(Number));
-            let overlap = 0;
-            curSet.forEach(dg => { if (lastSet.has(dg)) overlap++; });
-            if (overlap > 0) {
-              const nxt = recent[i + 1];
-              const nxtDigits = (nxt.top3.slice(1) + nxt.bottom2).split('').map(Number);
-              nxtDigits.forEach(dg => { follow[dg] += overlap * (1 + i * 0.08); });
-            }
-          }
-          const base = getWeightedScores(recent);
-          return [...Array(10).keys()].sort((a, b) => (follow[b] * 2 + base[b]) - (follow[a] * 2 + base[a]))[0];
-        }
-      },
-      {
-        id: 3,
-        shortName: 'สูตร 4',
-        name: 'สูตร 4: เด่นตัวเดียวเลขเว้นช่วงค้างออก (Gap Rebound)',
-        desc: 'จับเลขที่เว้นช่วงหายไปนานผสานความถี่พื้นฐาน เตรียมดีดกลับมาออกในงวดถัดไป',
-        runSingle: (history) => {
-          const recent = history.slice(-20);
-          const lastSeen = Array(10).fill(-1);
-          recent.forEach((d, idx) => {
-            (d.top3.slice(1) + d.bottom2).split('').forEach(ch => { lastSeen[Number(ch)] = idx; });
-          });
-          const base = getWeightedScores(recent);
-          const len = recent.length;
-          return [...Array(10).keys()].sort((a, b) => {
-            const gapA = len - 1 - lastSeen[a];
-            const gapB = len - 1 - lastSeen[b];
-            return (gapB * 1.35 + base[b] * 0.4) - (gapA * 1.35 + base[a] * 0.4);
-          })[0];
-        }
-      }
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); } catch {}
+      document.body.removeChild(ta);
+      cb();
+    }
+
+    function copySingleResult(btn) {
+      if (!currentResultCache) return;
+      const m = getMarket(selectedMarketId);
+      const { focus, partner } = currentResultCache;
+      const bt = currentBacktestCache;
+      const statLine = bt
+        ? `\n📊 สถิติจริง ${bt.totalTested} งวดล่าสุด: เข้าคู่ ${bt.hitPair}/${bt.totalTested} (${Math.round(bt.hitPair * 100 / bt.totalTested)}%) • เข้าตัวเน้น ${bt.hitFocus}/${bt.totalTested}`
+        : '';
+      const txt = `🎯 ${m.name}\n⭐ เด่นคู่: ${focus}-${partner} (เน้น ${focus})${statLine}`;
+      copyToClipboard(txt, btn);
+    }
+
+    function copyBacktestSummary(btn) {
+      if (!currentBacktestCache) return;
+      const m = getMarket(selectedMarketId);
+      const bt = currentBacktestCache;
+      const n = bt.totalTested;
+      const header = `📜 สถิติย้อนหลัง ${n} งวดจริง — ${m.name}\nเข้าคู่ประกบ (+5): ${bt.hitPair}/${n} งวด (${Math.round(bt.hitPair * 100 / n)}%)\nเข้าตัวเน้นตรงๆ: ${bt.hitFocus}/${n} งวด (${Math.round(bt.hitFocus * 100 / n)}%)\n---`;
+      const rows = [...bt.logs].reverse().map(item => {
+        const tag = item.ev.hitFocus ? 'เข้าตัวเน้น' : (item.ev.hitPair ? 'เข้าคู่ (+5)' : 'พลาด');
+        return `${item.date} | ผล ${item.actual.top3}/${item.actual.bottom2} | เด่น ${item.pred.focus}-${item.pred.partner} (เน้น ${item.pred.focus}) -> ${tag}`;
+      }).join('\n');
+      copyToClipboard(`${header}\n${rows}`, btn);
+    }
+
+    // =========================================================
+    // 4. SINGLE FORMULA + SYMMETRIC +5 PAIRING (0-5, 1-6, 2-7, 3-8, 4-9)
+    // =========================================================
+    const SYMMETRIC_PAIRS = [
+      [0, 5],
+      [1, 6],
+      [2, 7],
+      [3, 8],
+      [4, 9]
     ];
 
-    function buildAutoWinPool(history, targetSize = 5) {
-      const fDigits = FORMULAS.map(f => f.runSingle(history));
-      const unique = [...new Set(fDigits)];
-      if (unique.length >= targetSize) return unique.slice(0, targetSize);
+    function makePlus5Pair(focus) {
+      const partner = (focus + 5) % 10;
+      return { focus, partner, pairText: `${focus}-${partner}` };
+    }
 
-      const sc = getWeightedScores(history.slice(-20));
-      const rankedAll = [...Array(10).keys()].sort((a, b) => sc[b] - sc[a]);
-      for (const d of rankedAll) {
-        if (unique.length >= targetSize) break;
-        if (!unique.includes(d)) unique.push(d);
+    function computeSingleFormula(history) {
+      const recent = history.slice(-20);
+      const digitScore = Array(10).fill(0);
+      const len = recent.length;
+
+      // 1) Weighted 20-round frequency (stronger weight on recent draws and 2-top / 2-bottom)
+      recent.forEach((d, idx) => {
+        const w = 1 + ((idx + 1) / Math.max(len, 1)) * 1.6;
+        digitScore[Number(d.top3[0])] += w * 0.4;
+        digitScore[Number(d.top3[1])] += w;
+        digitScore[Number(d.top3[2])] += w;
+        digitScore[Number(d.bottom2[0])] += w;
+        digitScore[Number(d.bottom2[1])] += w;
+      });
+
+      // 2) Transition matrix from the latest draw (which digits followed similar draws in real history)
+      if (recent.length >= 2) {
+        const last = recent[recent.length - 1];
+        const lastSet = new Set((last.top3.slice(1) + last.bottom2).split('').map(Number));
+        for (let i = 0; i < recent.length - 1; i++) {
+          const curSet = new Set((recent[i].top3.slice(1) + recent[i].bottom2).split('').map(Number));
+          let overlap = 0;
+          curSet.forEach(dg => { if (lastSet.has(dg)) overlap++; });
+          if (overlap > 0) {
+            const nxt = recent[i + 1];
+            (nxt.top3.slice(1) + nxt.bottom2).split('').map(Number).forEach(dg => {
+              digitScore[dg] += overlap * 1.25;
+            });
+          }
+        }
       }
-      return unique;
+
+      // 3) Evaluate the 5 symmetric pairs (0-5, 1-6, 2-7, 3-8, 4-9), pick strongest pair, then stronger digit as Focus
+      let bestPair = SYMMETRIC_PAIRS[0];
+      let bestPairScore = -1;
+      SYMMETRIC_PAIRS.forEach(([a, b]) => {
+        const pairScore = digitScore[a] + digitScore[b];
+        if (pairScore > bestPairScore) {
+          bestPairScore = pairScore;
+          bestPair = [a, b];
+        }
+      });
+
+      const [a, b] = bestPair;
+      const focus = digitScore[a] >= digitScore[b] ? a : b;
+      return makePlus5Pair(focus);
     }
 
     // =========================================================
-    // 4. BACKTESTING ENGINE (20 REAL ROUNDS, NO LOOKAHEAD)
+    // 5. BACKTESTING ENGINE (20 REAL ROUNDS, NO LOOKAHEAD)
     // =========================================================
-    function evaluateSingleDigit(digit, actual) {
+    function evaluateSingleFormula(pred, actual) {
       const top2 = actual.top3.slice(1);
       const bot2 = actual.bottom2;
-      const in2Top = top2.includes(String(digit));
-      const in2Bot = bot2.includes(String(digit));
-      const in3Top = actual.top3.includes(String(digit));
-      return { hit2TopBot: in2Top || in2Bot, in2Top, in2Bot, in3Top };
-    }
+      const all2 = top2 + bot2;
+      const fStr = String(pred.focus);
+      const pStr = String(pred.partner);
 
-    function evaluateWinPool(poolDigits, actual) {
-      const sSet = new Set(poolDigits.map(String));
-      const top2 = actual.top3.slice(1);
-      const bot2 = actual.bottom2;
-      const hitTop2 = sSet.has(top2[0]) && sSet.has(top2[1]) && top2[0] !== top2[1];
-      const hitBot2 = sSet.has(bot2[0]) && sSet.has(bot2[1]) && bot2[0] !== bot2[1];
-      const t = actual.top3;
-      const hitTop3NoDouble = sSet.has(t[0]) && sSet.has(t[1]) && sSet.has(t[2]) && new Set(t.split('')).size === 3;
-      return { hit2D: hitTop2 || hitBot2, hit3D: hitTop3NoDouble };
+      const hitFocus = all2.includes(fStr);
+      const hitPair = all2.includes(fStr) || all2.includes(pStr);
+      const in2Top = top2.includes(fStr) || top2.includes(pStr);
+      const in2Bot = bot2.includes(fStr) || bot2.includes(pStr);
+      const hit3Top = actual.top3.includes(fStr) || actual.top3.includes(pStr);
+
+      return { hitFocus, hitPair, in2Top, in2Bot, hit3Top };
     }
 
     function runBacktest20(history) {
@@ -980,214 +953,29 @@
       const maxTestRounds = Math.min(20, history.length - 1);
       const startIndex = history.length - maxTestRounds;
 
-      const summaries = FORMULAS.map(f => ({
-        id: f.id,
-        shortName: f.shortName,
-        name: f.name,
-        desc: f.desc,
-        totalTested: maxTestRounds,
-        hit2TopBot: 0,
-        hitTop: 0,
-        hitBot: 0,
-        hit3Top: 0,
-        score: 0
-      }));
-
-      let win5Hit2D = 0;
-      let win5Hit3D = 0;
+      let hitPair = 0;
+      let hitFocus = 0;
+      let in2Top = 0;
+      let in2Bot = 0;
+      let hit3Top = 0;
       const logs = [];
 
       for (let i = startIndex; i < history.length; i++) {
-        const past = history.slice(0, i);
+        const past = history.slice(0, i); // Strictly prior real draws only!
         const actual = history[i];
-        const preds = FORMULAS.map(f => f.runSingle(past));
-        const evs = preds.map(d => evaluateSingleDigit(d, actual));
+        const pred = computeSingleFormula(past);
+        const ev = evaluateSingleFormula(pred, actual);
 
-        evs.forEach((ev, idx) => {
-          if (ev.hit2TopBot) summaries[idx].hit2TopBot++;
-          if (ev.in2Top) summaries[idx].hitTop++;
-          if (ev.in2Bot) summaries[idx].hitBot++;
-          if (ev.in3Top) summaries[idx].hit3Top++;
-        });
+        if (ev.hitPair) hitPair++;
+        if (ev.hitFocus) hitFocus++;
+        if (ev.in2Top) in2Top++;
+        if (ev.in2Bot) in2Bot++;
+        if (ev.hit3Top) hit3Top++;
 
-        const win5 = buildAutoWinPool(past, 5);
-        const winEv = evaluateWinPool(win5, actual);
-        if (winEv.hit2D) win5Hit2D++;
-        if (winEv.hit3D) win5Hit3D++;
-
-        logs.push({ date: actual.date, actual, preds, evs, win5, winEv });
+        logs.push({ date: actual.date, actual, pred, ev });
       }
 
-      summaries.forEach(s => { s.score = s.hit2TopBot * 3 + s.hit3Top; });
-      const ranked = [...summaries].sort((a, b) => b.hit2TopBot - a.hit2TopBot || b.score - a.score);
-      return { ranked, summaries, maxTestRounds, logs, win5Hit2D, win5Hit3D };
-    }
-
-    // =========================================================
-    // 5. WIN NUMBER GENERATOR (2D & 3D)
-    // =========================================================
-    function generateWin2D(digits, { reverse, includeDouble, filterDigit }) {
-      const res = new Set();
-      for (let i = 0; i < digits.length; i++) {
-        for (let j = i; j < digits.length; j++) {
-          const a = digits[i], b = digits[j];
-          if (a === b) {
-            if (includeDouble) res.add(`${a}${b}`);
-          } else {
-            res.add(`${a}${b}`);
-            if (reverse) res.add(`${b}${a}`);
-          }
-        }
-      }
-      let arr = Array.from(res).sort();
-      if (filterDigit !== null) arr = arr.filter(x => x.includes(String(filterDigit)));
-      return arr;
-    }
-
-    function generateWin3D(digits, { straight, includeDouble, filterDigit }) {
-      const res = new Set();
-      if (!straight) {
-        for (let i = 0; i < digits.length; i++) {
-          for (let j = i; j < digits.length; j++) {
-            for (let k = j; k < digits.length; k++) {
-              const a = digits[i], b = digits[j], c = digits[k];
-              if (!includeDouble && (a === b || b === c || a === c)) continue;
-              res.add([a, b, c].sort().join(''));
-            }
-          }
-        }
-      } else {
-        for (let i = 0; i < digits.length; i++) {
-          for (let j = 0; j < digits.length; j++) {
-            for (let k = 0; k < digits.length; k++) {
-              const a = digits[i], b = digits[j], c = digits[k];
-              if (!includeDouble && (a === b || b === c || a === c)) continue;
-              res.add(`${a}${b}${c}`);
-            }
-          }
-        }
-      }
-      let arr = Array.from(res).sort();
-      if (filterDigit !== null) arr = arr.filter(x => x.includes(String(filterDigit)));
-      return arr;
-    }
-
-    function parseWinInputDigits() {
-      const raw = document.getElementById('winInput').value;
-      const seen = new Set();
-      for (const ch of raw) {
-        if (/[0-9]/.test(ch)) seen.add(ch);
-      }
-      return Array.from(seen);
-    }
-
-    function renderWinKeypad() {
-      const selected = new Set(parseWinInputDigits());
-      const kp = document.getElementById('winKeypad');
-      kp.innerHTML = [...Array(10).keys()].map(d => {
-        const active = selected.has(String(d));
-        const isBest = currentBestDigit === d;
-        return `<button onclick="toggleWinDigit('${d}')" class="w-8 h-8 rounded-lg font-mono font-bold text-xs transition border ${
-          active
-            ? (isBest ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-emerald-500 text-slate-950 border-emerald-400')
-            : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-        }">${d}</button>`;
-      }).join('') + `<button onclick="clearWinInput()" class="px-2.5 h-8 rounded-lg text-[11px] bg-slate-800 text-rose-300 hover:bg-slate-700">ล้าง</button>`;
-    }
-
-    function toggleWinDigit(d) {
-      const digits = parseWinInputDigits();
-      const idx = digits.indexOf(d);
-      if (idx >= 0) digits.splice(idx, 1);
-      else digits.push(d);
-      document.getElementById('winInput').value = digits.join('');
-      renderWinKeypad();
-      renderWinResults();
-    }
-
-    function clearWinInput() {
-      document.getElementById('winInput').value = '';
-      renderWinKeypad();
-      renderWinResults();
-    }
-
-    function onWinInputChange() {
-      const clean = parseWinInputDigits().join('');
-      const el = document.getElementById('winInput');
-      if (el.value !== clean) el.value = clean;
-      renderWinKeypad();
-      renderWinResults();
-    }
-
-    function autoFillWinFromFormulas(size) {
-      const history = getMarketHistory(selectedMarketId);
-      if (history.length === 0) return;
-      let pool;
-      if (size === 4) {
-        pool = [...new Set(FORMULAS.map(f => f.runSingle(history)))];
-      } else {
-        pool = buildAutoWinPool(history, size);
-      }
-      document.getElementById('winInput').value = pool.join('');
-      renderWinKeypad();
-      renderWinResults();
-    }
-
-    function renderWinResults() {
-      const digits = parseWinInputDigits();
-      const reverse = document.getElementById('opt2Rev').checked;
-      const includeDouble2 = document.getElementById('opt2Double').checked;
-      const straight3 = document.getElementById('opt3Straight').checked;
-      const includeDouble3 = document.getElementById('opt3Double').checked;
-      const filterBest = document.getElementById('optFilterBest').checked;
-      const filterDigit = (filterBest && currentBestDigit !== null) ? currentBestDigit : null;
-
-      const list2 = digits.length >= (includeDouble2 ? 1 : 2)
-        ? generateWin2D(digits, { reverse, includeDouble: includeDouble2, filterDigit })
-        : [];
-      const list3 = digits.length >= (includeDouble3 ? 1 : 3)
-        ? generateWin3D(digits, { straight: straight3, includeDouble: includeDouble3, filterDigit })
-        : [];
-
-      document.getElementById('win2Count').textContent = list2.length;
-      document.getElementById('win3Count').textContent = list3.length;
-
-      document.getElementById('win2Box').innerHTML = list2.length
-        ? list2.map(n => `<span class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-emerald-300">${n}</span>`).join('')
-        : `<span class="text-xs text-slate-500">กรุณาใส่เลขอย่างน้อย 2 ตัว</span>`;
-
-      document.getElementById('win3Box').innerHTML = list3.length
-        ? list3.map(n => `<span class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-sky-300">${n}</span>`).join('')
-        : `<span class="text-xs text-slate-500">กรุณาใส่เลขอย่างน้อย 3 ตัว</span>`;
-
-      const history = getMarketHistory(selectedMarketId).slice(-20);
-      const hitBar = document.getElementById('winRealHitBar');
-      if (history.length > 0 && (list2.length > 0 || list3.length > 0)) {
-        const set2 = new Set(list2);
-        const set3 = new Set(list3);
-        let hits2 = 0, hits3 = 0;
-        history.forEach(d => {
-          const top2 = d.top3.slice(1);
-          if (set2.has(top2) || set2.has(d.bottom2)) hits2++;
-          if (straight3) {
-            if (set3.has(d.top3)) hits3++;
-          } else {
-            const sorted3 = d.top3.split('').sort().join('');
-            if (set3.has(sorted3)) hits3++;
-          }
-        });
-        hitBar.innerHTML = `
-          <span class="text-slate-300">📊 เช็กชุดวิน <b>[${digits.join('-')}]</b> กับผลจริง ${history.length} งวดล่าสุด:</span>
-          <span class="font-mono text-emerald-300">ชุด 2 ตัว (${list2.length} หาง) เข้าจริง <b>${hits2}/${history.length} งวด</b> • ชุด 3 ตัว (${list3.length} หาง) เข้าจริง <b class="text-sky-300">${hits3}/${history.length} งวด</b></span>
-        `;
-      } else {
-        hitBar.innerHTML = `<span class="text-slate-500">ใส่เลขวินอย่างน้อย 2-3 ตัวเพื่อดูสถิติการเข้าจริงในงวดล่าสุด</span>`;
-      }
-    }
-
-    function copyWin(boxId) {
-      const text = Array.from(document.getElementById(boxId).children).map(el => el.textContent).join(' ');
-      if (text) navigator.clipboard.writeText(text);
+      return { totalTested: maxTestRounds, hitPair, hitFocus, in2Top, in2Bot, hit3Top, logs };
     }
 
     // =========================================================
@@ -1257,7 +1045,7 @@
       renderMarketList();
       renderSelectedHeader();
       renderDataTab();
-      calculateNextRound(true);
+      calculateNextRound();
     }
 
     function renderSelectedHeader() {
@@ -1281,7 +1069,7 @@
       document.getElementById('entryMarketLabel').textContent = m.name;
     }
 
-    function calculateNextRound(autoFillWin = false) {
+    function calculateNextRound() {
       const history = getMarketHistory(selectedMarketId);
       const noData = document.getElementById('noDataWarning');
       const partialNotice = document.getElementById('partialDataNotice');
@@ -1291,7 +1079,8 @@
         noData.classList.remove('hidden');
         partialNotice.classList.add('hidden');
         card.classList.add('hidden');
-        currentBestDigit = null;
+        currentResultCache = null;
+        currentBacktestCache = null;
         renderBacktestTable(null);
         return;
       }
@@ -1307,54 +1096,53 @@
       noData.classList.add('hidden');
       card.classList.remove('hidden');
 
+      const nextRes = computeSingleFormula(history);
       const backtest = runBacktest20(history);
-      const nextDigits = FORMULAS.map(f => f.runSingle(history));
+      currentResultCache = nextRes;
+      currentBacktestCache = backtest;
 
-      const bestSummary = backtest ? backtest.ranked[0] : { id: 0, name: FORMULAS[0].name, desc: FORMULAS[0].desc, hit2TopBot: 0, hit3Top: 0, totalTested: 0 };
-      const bestId = bestSummary.id;
-      currentBestDigit = nextDigits[bestId];
+      document.getElementById('outFocusDigit').textContent = nextRes.focus;
+      document.getElementById('outPairDisplay').textContent = nextRes.pairText;
+      document.getElementById('outPairExplain').innerHTML =
+        `คำนวณได้เด่นตัวเดียว <b class="text-amber-300">${nextRes.focus}</b> ➔ ประกบคู่คงที่ <b class="text-emerald-300">${nextRes.partner}</b> = <b class="text-white">${nextRes.pairText} (เน้น ${nextRes.focus})</b>`;
 
-      document.getElementById('bestFormulaTitle').textContent = bestSummary.name;
-      document.getElementById('bestFormulaDesc').textContent = bestSummary.desc;
-      document.getElementById('bestFormulaDigit').textContent = currentBestDigit;
-      document.getElementById('optBestDigitLabel').textContent = `เลข ${currentBestDigit}`;
-      document.getElementById('bestFormulaHitBadge').textContent = backtest
-        ? `เข้าบน-ล่างจริง ${bestSummary.hit2TopBot}/${bestSummary.totalTested} งวด (${Math.round(bestSummary.hit2TopBot * 100 / bestSummary.totalTested)}%) • เข้า 3 ตัวบน ${bestSummary.hit3Top} งวด`
-        : 'รอผล >= 2 งวดเพื่อวัดสถิติ';
+      document.getElementById('singleHitSummaryLine').innerHTML = backtest
+        ? `สถิติเข้าจริง ${backtest.totalTested} งวดล่าสุด: เข้าคู่ (+5) <b class="text-emerald-300">${backtest.hitPair}/${backtest.totalTested} งวด (${Math.round(backtest.hitPair * 100 / backtest.totalTested)}%)</b> • ตัวเน้นเข้าตรงๆ <b class="text-amber-300">${backtest.hitFocus}/${backtest.totalTested} งวด</b>`
+        : 'ต้องมีผลจริงอย่างน้อย 2 งวดเพื่อคำนวณสถิติย้อนหลัง';
 
-      const ordered = backtest ? backtest.ranked : FORMULAS.map(f => ({ id: f.id, name: f.name, desc: f.desc, hit2TopBot: 0, hitTop: 0, hitBot: 0, hit3Top: 0, totalTested: 0 }));
-      document.getElementById('formulas4Grid').innerHTML = ordered.map((s, idx) => {
-        const digit = nextDigits[s.id];
-        const isBest = idx === 0;
-        const pct = s.totalTested ? Math.round(s.hit2TopBot * 100 / s.totalTested) : 0;
+      // Render 5 Symmetric Pairs Reference highlighting active pair
+      const activePairMin = Math.min(nextRes.focus, nextRes.partner);
+      document.getElementById('symmetricRefBar').innerHTML = SYMMETRIC_PAIRS.map(([a, b]) => {
+        const isActive = a === activePairMin;
         return `
-          <div class="rounded-2xl p-4 border ${isBest ? 'bg-amber-500/10 border-amber-500/60' : 'bg-slate-900 border-slate-800'} flex flex-col justify-between space-y-3">
-            <div>
-              <div class="flex items-center justify-between gap-2 mb-2">
-                <span class="text-[11px] px-2 py-0.5 rounded-full font-bold ${isBest ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">
-                  ${isBest ? '⭐ เน้นอันดับ 1' : `อันดับ ${idx + 1}`}
-                </span>
-                <span class="text-[11px] font-mono ${isBest ? 'text-amber-300 font-bold' : 'text-emerald-400'}">
-                  เข้า ${s.hit2TopBot}/${s.totalTested} (${pct}%)
-                </span>
-              </div>
-              <div class="text-xs font-semibold text-white leading-snug">${s.name}</div>
-              <div class="text-[11px] text-slate-400 mt-1">${s.desc}</div>
-            </div>
-            <div class="pt-3 border-t border-slate-800 flex items-center justify-between">
-              <div class="text-[10px] text-slate-400">
-                บน ${s.hitTop} | ล่าง ${s.hitBot} | 3ตัว ${s.hit3Top}
-              </div>
-              <div class="px-3.5 py-1 rounded-xl font-mono text-2xl font-extrabold ${isBest ? 'bg-amber-500 text-slate-950' : 'bg-slate-950 text-emerald-400 border border-slate-700'}">
-                ${digit}
-              </div>
-            </div>
+          <div class="p-2 rounded-xl border font-mono ${isActive ? 'bg-emerald-500/20 border-emerald-500 text-emerald-200 font-bold' : 'bg-slate-900 border-slate-800 text-slate-400'}">
+            <div>${a}-${b} / ${b}-${a}</div>
+            <div class="text-[10px] ${isActive ? 'text-amber-300' : 'text-slate-500'}">${isActive ? `★ กำลังใช้งาน (${nextRes.pairText})` : 'คู่สมมาตร +5'}</div>
           </div>
         `;
       }).join('');
 
-      if (autoFillWin) autoFillWinFromFormulas(5);
-      else { renderWinKeypad(); renderWinResults(); }
+      // Mini Recent 5 rounds preview
+      const miniBox = document.getElementById('miniRecentList');
+      if (!backtest) {
+        miniBox.innerHTML = `<div class="col-span-full text-xs text-slate-400">รอผลจริงอย่างน้อย 2 งวด</div>`;
+      } else {
+        const last5 = [...backtest.logs].reverse().slice(0, 5);
+        miniBox.innerHTML = last5.map(item => {
+          const hitFocus = item.ev.hitFocus;
+          const hitPair = item.ev.hitPair;
+          return `
+            <div class="p-3 rounded-xl border ${hitFocus ? 'bg-amber-500/10 border-amber-500/50' : hitPair ? 'bg-emerald-500/10 border-emerald-500/40' : 'bg-slate-950 border-slate-800'}">
+              <div class="text-[10px] text-slate-400 font-mono">${item.date}</div>
+              <div class="text-xs font-mono text-white mt-1">ผล: <b>${item.actual.top3}</b> / <b class="text-amber-300">${item.actual.bottom2}</b></div>
+              <div class="text-sm font-mono font-bold mt-1 ${hitPair ? 'text-emerald-300' : 'text-slate-400'}">เด่น ${item.pred.pairText} <span class="text-[10px]">(เน้น ${item.pred.focus})</span></div>
+              <div class="text-[10px] mt-1 font-semibold ${hitFocus ? 'text-amber-300' : hitPair ? 'text-emerald-400' : 'text-rose-400'}">
+                ${hitFocus ? '⭐ เข้าตัวเน้น!' : hitPair ? '✅ เข้าคู่ (+5)' : '❌ พลาด'}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
 
       renderBacktestTable(backtest);
     }
@@ -1367,64 +1155,55 @@
       if (!backtest) {
         badge.textContent = 'รอข้อมูลจริง >= 2 งวด';
         kpiGrid.innerHTML = '';
-        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">ยังไม่มีข้อมูลเพียงพอสำหรับทดสอบย้อนหลัง</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">ยังไม่มีข้อมูลเพียงพอสำหรับทดสอบย้อนหลัง</td></tr>`;
         return;
       }
 
-      const best = backtest.ranked[0];
-      const n = backtest.maxTestRounds;
-
+      const n = backtest.totalTested;
       kpiGrid.innerHTML = `
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">จำนวนงวดที่ทดสอบจริง</div>
           <div class="text-2xl font-bold text-white mt-1">${n} / 20 งวด</div>
         </div>
+        <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl p-4">
+          <div class="text-[11px] text-emerald-300">เข้าคู่ประกบ (+5) บน-ล่าง</div>
+          <div class="text-2xl font-bold text-emerald-400 mt-1">${backtest.hitPair} งวด <span class="text-sm font-normal text-slate-400">(${Math.round(backtest.hitPair * 100 / n)}%)</span></div>
+        </div>
         <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-4">
-          <div class="text-[11px] text-amber-300">สูตรเน้นเข้าเด่นตัวเดียว</div>
-          <div class="text-2xl font-bold text-amber-400 mt-1">${best.hit2TopBot} งวด <span class="text-sm font-normal text-slate-400">(${Math.round(best.hit2TopBot * 100 / n)}%)</span></div>
+          <div class="text-[11px] text-amber-300">เข้าตัวเน้นตัวเดียวตรงๆ</div>
+          <div class="text-2xl font-bold text-amber-400 mt-1">${backtest.hitFocus} งวด <span class="text-sm font-normal text-slate-400">(${Math.round(backtest.hitFocus * 100 / n)}%)</span></div>
         </div>
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-          <div class="text-[11px] text-slate-400">วิน 5 ตัวอัตโนมัติ เข้า 2 ตัว</div>
-          <div class="text-2xl font-bold text-emerald-400 mt-1">${backtest.win5Hit2D} งวด <span class="text-sm font-normal text-slate-400">(${Math.round(backtest.win5Hit2D * 100 / n)}%)</span></div>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-          <div class="text-[11px] text-slate-400">วิน 5 ตัวอัตโนมัติ เข้า 3 ตัว</div>
-          <div class="text-2xl font-bold text-sky-400 mt-1">${backtest.win5Hit3D} งวด <span class="text-sm font-normal text-slate-400">(${Math.round(backtest.win5Hit3D * 100 / n)}%)</span></div>
+          <div class="text-[11px] text-slate-400">แยกเข้า 2ตัวบน / 2ตัวล่าง / 3ตัว</div>
+          <div class="text-xl font-bold text-sky-400 mt-1">${backtest.in2Top} <span class="text-xs text-slate-400">บน</span> / ${backtest.in2Bot} <span class="text-xs text-slate-400">ล่าง</span> / ${backtest.hit3Top} <span class="text-xs text-slate-400">3ตัว</span></div>
         </div>
       `;
 
-      badge.textContent = `⭐ สูตรเน้น: ${best.shortName} (เข้า ${best.hit2TopBot}/${n} งวด)`;
+      badge.textContent = `เข้าคู่ (+5): ${backtest.hitPair}/${n} งวด (${Math.round(backtest.hitPair * 100 / n)}%) • เข้าตัวเน้น: ${backtest.hitFocus}/${n} งวด`;
 
       const logsReversed = [...backtest.logs].reverse();
       tbody.innerHTML = logsReversed.map(item => {
-        const { date, actual, preds, evs, win5, winEv } = item;
-
-        const formulaCells = preds.map((d, idx) => {
-          const ev = evs[idx];
-          const isBestCol = (idx === best.id);
-          const cls = ev.hit2TopBot
-            ? 'bg-emerald-500 text-slate-950 font-extrabold'
-            : (ev.in3Top ? 'bg-amber-500/25 text-amber-300 font-bold' : 'bg-slate-800 text-slate-400');
-          return `<td class="py-2.5 px-2 text-center">
-            <span class="inline-block w-7 py-0.5 rounded font-mono ${cls} ${isBestCol ? 'ring-2 ring-amber-400/60' : ''}">${d}</span>
-          </td>`;
-        }).join('');
-
+        const { date, actual, pred, ev } = item;
         const statusTags = [];
-        if (evs[best.id].hit2TopBot) statusTags.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-bold">สูตรเน้นเข้า</span>`);
-        if (winEv.hit3D) statusTags.push(`<span class="px-1.5 py-0.5 rounded bg-sky-500 text-slate-950 font-bold">เข้า 3 ตัววิน!</span>`);
-        else if (winEv.hit2D) statusTags.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-semibold">เข้า 2 ตัววิน</span>`);
-        if (statusTags.length === 0) statusTags.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400">พลาด</span>`);
+        if (ev.hitFocus) statusTags.push(`<span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold">⭐ เข้าตัวเน้น</span>`);
+        else if (ev.hitPair) statusTags.push(`<span class="px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-semibold">✅ เข้าคู่ (+5)</span>`);
+        if (ev.in2Top) statusTags.push(`<span class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">บน</span>`);
+        if (ev.in2Bot) statusTags.push(`<span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">ล่าง</span>`);
+        if (statusTags.length === 0) statusTags.push(`<span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400">พลาด</span>`);
 
         return `
           <tr class="hover:bg-slate-800/30">
             <td class="py-2.5 pr-3 font-mono text-slate-300 whitespace-nowrap">${date}</td>
-            <td class="py-2.5 px-2 text-center font-mono whitespace-nowrap">
+            <td class="py-2.5 px-3 text-center font-mono whitespace-nowrap">
               <span class="text-white font-bold">${actual.top3}</span> / <span class="text-amber-300 font-bold">${actual.bottom2}</span>
             </td>
-            ${formulaCells}
-            <td class="py-2.5 px-2 font-mono text-slate-300 whitespace-nowrap">${win5.join('-')}</td>
-            <td class="py-2.5 pl-2 text-right space-x-1 whitespace-nowrap">${statusTags.join('')}</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="inline-block w-7 py-0.5 rounded font-mono font-bold ${ev.hitFocus ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">${pred.focus}</span>
+            </td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="inline-block px-2.5 py-0.5 rounded font-mono font-bold ${ev.hitPair ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-500/50' : 'bg-slate-800 text-slate-400'}">${pred.pairText}</span>
+            </td>
+            <td class="py-2.5 pl-3 text-right space-x-1 whitespace-nowrap">${statusTags.join('')}</td>
           </tr>
         `;
       }).join('');
